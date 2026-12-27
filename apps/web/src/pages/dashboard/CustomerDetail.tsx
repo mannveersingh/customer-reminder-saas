@@ -10,7 +10,7 @@ import { supabase } from "../../lib/supabase";
 import { must, useLoad } from "../../lib/useLoad";
 import { formatPhone } from "../../lib/validation";
 
-type Event = { key: string; sortAt: number; when: string; title: string; detail?: string };
+type Event = { key: string; sortAt: number; when: string; title: string; detail?: string; to?: string };
 
 const ORDER_STATUS: Record<string, string> = { new: "New", confirmed: "Confirmed", delivered: "Delivered", cancelled: "Cancelled" };
 const JOB_STATUS: Record<string, string> = { pending: "Pending", done: "Done", cancelled: "Cancelled" };
@@ -80,6 +80,7 @@ async function loadCustomerPage(businessId: string, id: string) {
       when: formatTime(o.created_at),
       title: `Order ${formatPaise(o.total_paise)}`,
       detail: ORDER_STATUS[o.status],
+      to: `/dashboard/orders/${o.id}`,
     })),
     ...(jobs as { id: string; created_at: string; scheduled_on: string | null; title: string; amount_paise: number; status: string }[]).map(
       (j) => ({
@@ -196,7 +197,15 @@ export default function CustomerDetail() {
           {history.map((e) => (
             <li key={e.key} className="border-l-4 border-gray-200 pl-3">
               <p className="text-sm text-gray-600">{e.when}</p>
-              <p className="text-base font-medium">{e.title}</p>
+              <p className="text-base font-medium">
+                {e.to ? (
+                  <Link to={e.to} className="underline">
+                    {e.title}
+                  </Link>
+                ) : (
+                  e.title
+                )}
+              </p>
               {e.detail && <p className="text-sm text-gray-700">{e.detail}</p>}
             </li>
           ))}

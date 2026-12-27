@@ -158,6 +158,37 @@ export const dueSchema = z.object({
   amount_paise: optionalAmountSchema, // used for payment dues only
 });
 
+function wholeNumber(min: number, max: number, message: string, empty: number | null) {
+  return z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      if (value === "") return empty;
+      const n = Number(value);
+      if (!/^-?\d+$/.test(value) || n < min || n > max) {
+        ctx.addIssue({ code: "custom", message });
+        return z.NEVER;
+      }
+      return n;
+    });
+}
+
+export const productSchema = z.object({
+  name: z.string().trim().min(1, "Enter the product name").max(100, "Name is too long (max 100 letters)"),
+  price_paise: amountSchema,
+  unit: optionalText(20, "Unit is too long (max 20 letters)"),
+  reorder_days: wholeNumber(1, 365, "Enter days from 1 to 365, or leave it empty", null),
+  is_available: z.boolean(),
+  sort_order: wholeNumber(0, 9999, "Enter a number from 0 to 9999", 0),
+});
+
+// The public order form (the Worker checks it again).
+export const orderCustomerSchema = z.object({
+  name: z.string().trim().min(1, "Enter your name").max(100, "Name is too long"),
+  phone: mobileSchema,
+  address: z.string().trim().max(500, "Address is too long (max 500 letters)"),
+});
+
 export const paymentSchema = z
   .object({
     customer_id: z.string().min(1, "Choose a customer"),

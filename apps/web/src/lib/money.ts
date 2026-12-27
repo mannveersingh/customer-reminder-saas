@@ -18,6 +18,12 @@ function split(paise: number) {
   return { rupees: (abs - rest) / 100, decimals: rest ? `.${String(rest).padStart(2, "0")}` : "" };
 }
 
+// For filling an amount box: 26050 -> "260.50", 37800 -> "378"
+export function paiseToInput(paise: number): string {
+  const { rupees, decimals } = split(paise);
+  return `${rupees}${decimals}`;
+}
+
 // 12345650 -> "₹1,23,456.50", 37800 -> "₹378"
 export function formatPaise(paise: number): string {
   const { rupees, decimals } = split(paise);

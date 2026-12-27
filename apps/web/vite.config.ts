@@ -11,7 +11,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "react", test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/, priority: 20 },
-            { name: "vendor", test: /node_modules[\\/]/, priority: 10 },
+            // uqr (QR codes) stays out, so it loads only on the order success screen.
+            { name: "vendor", test: /node_modules[\\/](?!uqr[\\/])/, priority: 10 },
           ],
         },
       },

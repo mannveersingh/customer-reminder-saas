@@ -1,0 +1,278 @@
+import { useState, type FormEvent } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Alert, Badge, Button, buttonClass, Card, Heading, Loading, PageError, TextField } from "../../components/ui";
+import { useCurrentBusiness } from "../../lib/business";
+import { formatTime, todayIST } from "../../lib/dates";
+import { dbErrorMessage } from "../../lib/errors";
+import { formatPaise, paiseToInput } from "../../lib/money";
+import { getOrder, ORDER_STATUSES, orderCode, PAYMENT_LABELS, type Order, type OrderStatus } from "../../lib/orders";
+import { supabase } from "../../lib/supabase";
+import { useLoad } from "../../lib/useLoad";
+import { amountSchema, formatPhone } from "../../lib/validation";
+import { StatusBadge } from "./Orders";
+
+const METHODS = [
+  { value: "cash", label: "Cash" },
+  { value: "upi", label: "UPI" },
+  { value: "other", label: "Other" },
+] as const;
+
+export default function OrderDetail() {
+  const { id = "" } = useParams();
+  const { business } = useCurrentBusiness();
+  const page = useLoad(`order:${business.id}:${id}`, () => getOrder(business.id, id));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  if (page.loading && !page.data) return <Loading />;
+  if (page.error) return <PageError message={page.error} onRetry={page.reload} />;
+  if (!page.data) {
+    return (
+      <>
+        <Heading title="Order not found" hint="Ye order nahi mila." />
+        <Link to="/dashboard/orders" className="font-medium text-accent underline">
+          Back to orders
+        </Link>
+      </>
+    );
+  }
+
+  const { order, paid } = page.data;
+  const code = orderCode(order.id);
+  const due = Math.max(0, order.total_paise - paid);
+
+  async function setStatus(status: OrderStatus) {
+    if (status === order.status) return;
+    if (status === "cancelled" && !window.confirm(`Cancel order #${code}?`)) return;
+    setBusy(true);
+    setError("");
+    const { error } = await supabase.from("orders").update({ status }).eq("business_id", business.id).eq("id", order.id);
+    setBusy(false);
+    if (error) return setError(dbErrorMessage(error));
+    page.setData({ ...page.data!, order: { ...order, status } });
+  }
+
+  const hello = `Namaste ${order.customer_name} ji, ${business.name} se. Aapka order #${code} (${formatPaise(order.total_paise)}) mil gaya hai.`;
+
+  return (
+    <>
+      <Link to="/dashboard/orders" className="mb-3 inline-block py-2 text-base font-medium text-accent">
+        ‹ Orders
+      </Link>
+      <h1 className="text-2xl font-bold">Order #{code}</h1>
+      <p className="mb-2 text-base text-gray-600">{formatTime(order.created_at)}</p>
+      <div className="mb-5 flex flex-wrap gap-2">
+        <StatusBadge status={order.status} />
+        <Badge tone={order.payment_status === "paid" ? "green" : "gray"}>{PAYMENT_LABELS[order.payment_status]}</Badge>
+      </div>
+      {error && <Alert tone="error">{error}</Alert>}
+
+      <Card title="Customer">
+        <p className="text-lg font-semibold">
+          {order.customer_id ? (
+            <Link to={`/dashboard/customers/${order.customer_id}`} className="underline">
+              {order.customer_name}
+            </Link>
+          ) : (
+            order.customer_name
+          )}
+        </p>
+        <p className="text-base text-gray-700">{formatPhone(order.customer_phone)}</p>
+        {order.customer_address && <p className="mt-1 text-base whitespace-pre-line text-gray-700">{order.customer_address}</p>}
+        {!order.customer_id && <p className="mt-1 text-sm text-gray-600">Not in your customers list.</p>}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <a href={`tel:+91${order.customer_phone}`} className={buttonClass("secondary", "", "sm")}>
+            Call
+          </a>
+          <a
+            href={`https://wa.me/91${order.customer_phone}?text=${encodeURIComponent(hello)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClass("primary", "", "sm")}
+          >
+            WhatsApp
+          </a>
+        </div>
+      </Card>
+
+      <Card title="Items">
+        <Items order={order} />
+      </Card>
+
+      <Card title="Status">
+        <div className="grid grid-cols-2 gap-2">
+          {ORDER_STATUSES.map((s) => (
+            <Button
+              key={s.id}
+              size="sm"
+              variant={order.status === s.id ? "primary" : "secondary"}
+              aria-pressed={order.status === s.id}
+              disabled={busy}
+              onClick={() => setStatus(s.id)}
+            >
+              {s.label}
+            </Button>
+          ))}
+        </div>
+      </Card>
+
+      <PaymentCard
+        order={order}
+        paid={paid}
+        due={due}
+        onSaved={() => page.reload()}
+        onLocalStatus={(payment_status) => page.setData({ ...page.data!, order: { ...order, payment_status } })}
+      />
+
+      <Link to={`/bill/${order.id}`} className={buttonClass("secondary")}>
+        Print bill
+      </Link>
+    </>
+  );
+}
+
+export function Items({ order }: { order: Order }) {
+  return (
+    <>
+      <ul className="divide-y divide-gray-200">
+        {order.items.map((item, i) => (
+          <li key={i} className="flex justify-between gap-3 py-2">
+            <span className="min-w-0">
+              <span className="block font-medium break-words">{item.name}</span>
+              <span className="block text-sm text-gray-600">
+                {item.qty} × {formatPaise(item.price_paise)}
+                {item.unit ? ` / ${item.unit}` : ""}
+              </span>
+            </span>
+            <span className="shrink-0 font-semibold">{formatPaise(item.line_paise)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 flex justify-between border-t border-gray-200 pt-2 text-lg font-bold">
+        <span>Total</span>
+        <span>{formatPaise(order.total_paise)}</span>
+      </p>
+    </>
+  );
+}
+
+type PaymentProps = {
+  order: Order;
+  paid: number;
+  due: number;
+  onSaved: () => void;
+  onLocalStatus: (status: Order["payment_status"]) => void;
+};
+
+// A payment against this order is saved in payments (so udhaar stays right). The
+// database then sets the order's payment status from the total paid.
+function PaymentCard({ order, paid, due, onSaved, onLocalStatus }: PaymentProps) {
+  const { business } = useCurrentBusiness();
+  const [method, setMethod] = useState<"cash" | "upi" | "other" | "">("");
+  const [amount, setAmount] = useState("");
+  const [part, setPart] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function record(amountPaise: number) {
+    if (!method) return setError("Choose how they paid.");
+    setBusy(true);
+    setError("");
+    const { error } = await supabase.from("payments").insert({
+      business_id: business.id,
+      customer_id: order.customer_id,
+      order_id: order.id,
+      amount_paise: amountPaise,
+      method,
+      paid_on: todayIST(),
+      note: `Order #${orderCode(order.id)}`,
+    });
+    setBusy(false);
+    if (error) return setError(dbErrorMessage(error));
+    setAmount("");
+    setPart(false);
+    onSaved();
+  }
+
+  function onPart(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const parsed = amountSchema.safeParse(amount);
+    if (!parsed.success) return setError(parsed.error.issues[0].message);
+    if (parsed.data > due) return setError(`That is more than the ${formatPaise(due)} still due.`);
+    void record(parsed.data);
+  }
+
+  // Without a saved customer there is no payment record, only the order's status.
+  async function setStatusOnly(payment_status: Order["payment_status"]) {
+    setBusy(true);
+    const { error } = await supabase.from("orders").update({ payment_status }).eq("business_id", business.id).eq("id", order.id);
+    setBusy(false);
+    if (error) return setError(dbErrorMessage(error));
+    onLocalStatus(payment_status);
+  }
+
+  return (
+    <Card title="Payment">
+      <p className="mb-3 text-base">
+        Paid <strong>{formatPaise(paid)}</strong> of {formatPaise(order.total_paise)}
+        {due > 0 ? (
+          <>
+            {" "}· <span className="font-semibold text-red-700">{formatPaise(due)} due</span>
+          </>
+        ) : null}
+      </p>
+      {error && <Alert tone="error">{error}</Alert>}
+
+      {!order.customer_id ? (
+        <>
+          <p className="mb-3 text-sm text-gray-600">
+            This customer is not in your list, so payments are not added to their udhaar. You can still mark the order.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" onClick={() => setStatusOnly("paid")} disabled={busy || order.payment_status === "paid"}>
+              Mark paid
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setStatusOnly("pending")} disabled={busy || order.payment_status === "pending"}>
+              Mark not paid
+            </Button>
+          </div>
+        </>
+      ) : due === 0 ? (
+        <Alert tone="success">Fully paid.</Alert>
+      ) : (
+        <>
+          <p className="mb-1 text-base font-medium">Paid by</p>
+          <div className="mb-3 grid grid-cols-3 gap-2">
+            {METHODS.map((m) => (
+              <Button key={m.value} size="sm" variant={method === m.value ? "primary" : "secondary"} aria-pressed={method === m.value} onClick={() => setMethod(m.value)}>
+                {m.label}
+              </Button>
+            ))}
+          </div>
+          {part ? (
+            <form onSubmit={onPart} noValidate>
+              <TextField label="Amount received" prefix="₹" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={paiseToInput(due)} />
+              <div className="grid grid-cols-2 gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setPart(false)}>
+                  Cancel
+                </Button>
+                <Button size="sm" type="submit" disabled={busy}>
+                  Save
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="sm" onClick={() => record(due)} disabled={busy}>
+                Mark fully paid
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setPart(true)} disabled={busy}>
+                Part payment
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}

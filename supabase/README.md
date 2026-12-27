@@ -5,13 +5,14 @@
 | `migrations/0001_init.sql` | Tables, Row Level Security (RLS), grants, plan limits, audit log |
 | `migrations/0002_slug_change_once.sql` | Owners can change their public link (slug) only once |
 | `migrations/0003_reminders.sql` | Reminder sent time, amount on payment dues, per-customer totals (`customer_summary`) |
+| `migrations/0004_shop.sql` | Product photos (Storage bucket and rules), public orders through the Worker, payments against orders |
 | `seed.sql` | Demo data for testing only |
 
 ## 1. Run the SQL in the Supabase dashboard
 
 1. Open your project at https://supabase.com/dashboard, then **SQL Editor > New query**.
 2. Paste all of `migrations/0001_init.sql` and click **Run**. Expected: "Success. No rows returned". The file runs in one transaction, so an error leaves nothing half-created. Run it only once.
-3. Do the same with `migrations/0002_slug_change_once.sql`, then `migrations/0003_reminders.sql`. The web app needs both: without them, pages show "Could not load" errors.
+3. Do the same with `0002_slug_change_once.sql`, `0003_reminders.sql` and `0004_shop.sql`, in that order. The web app needs all of them: without them, pages show "Could not load" errors.
 4. **On a test project only:** open another new query, paste all of `seed.sql` and click **Run**. It adds two demo businesses, `demo-kirana` (owner A, shop) and `demo-cooling` (owner B, service). The demo users have no password, so nobody can log in as them.
 
 ## 2. Make yourself admin
@@ -124,5 +125,8 @@ rollback;
 - **Plan limits are database triggers**, so they also apply to the Worker.
 - **`customer_summary`** gives each customer's orders, jobs, total paid and udhaar balance (delivered orders + done jobs − payments). It runs with the caller's permissions, so RLS applies as usual.
 - **Reminder sent time** comes from the database: a trigger sets `due_items.sent_at` whenever the app marks a due item as sent.
+- **Public orders** are created only by `create_public_order()`, which only `service_role` (the Worker) may run. In one transaction it takes names and prices from `products` (never from the request), refuses closed shops and unavailable items, applies the monthly order limit, finds or adds the customer by phone, saves the order and sets reorder reminders (`due_date` = today + `reorder_days`, India time). A repeated `request_id` returns the first order instead of creating a second one. If the customer limit is full the order is still saved, without a customer record.
+- **Product photos** are in the public `product-images` bucket (jpg/png/webp, max 5 MB, enforced by Storage). Owners can add or delete files only in their own `<business_id>/` folder. `products.image_path` must point into the product's own business folder.
+- **Payments against an order** (`payments.order_id`) set the order's `payment_status` through a trigger: partial or paid, from the total paid.
 - **The public link changes only once.** A trigger stamps `slug_changed_at` on the first change and refuses the next one. Owners cannot write that column. To allow one more change, run `update public.businesses set slug_changed_at = null where slug = 'their-slug';` in the SQL editor.
 - **Expected Security Advisor warnings:** "Security Definer View" on both public views (they expose selected columns without opening the tables), and security definer functions callable by logged-in users: `current_business_ids()` and `is_admin()` (the RLS policies need them) and `admin_set_business_plan()` (it checks the admin role itself).

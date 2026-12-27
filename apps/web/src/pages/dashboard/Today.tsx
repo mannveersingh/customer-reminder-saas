@@ -60,7 +60,7 @@ export default function Today() {
           <div className="mb-5 grid grid-cols-2 gap-3">
             <Tile label="Due today" value={String(dueToday)} to="/dashboard/dues" />
             <Tile label="Overdue" value={String(overdue)} to="/dashboard/dues" alert={overdue > 0} />
-            {shop && <Tile label="New orders" value={String(page.data.newOrders)} to="/dashboard/orders" />}
+            {shop && <Tile label="New orders" value={String(page.data.newOrders)} to="/dashboard/orders?status=new" />}
             <Tile label="Pending payments" value={formatPaise(page.data.pendingPaise)} />
           </div>
 

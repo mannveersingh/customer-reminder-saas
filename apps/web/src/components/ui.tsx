@@ -156,7 +156,7 @@ const TONES = {
 
 export function Alert({ tone = "info", children }: { tone?: keyof typeof TONES; children: ReactNode }) {
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={`mb-5 rounded-xl border p-4 text-base ${TONES[tone]}`}>
+    <div role={tone === "error" ? "alert" : "status"} className={`mb-5 rounded-xl border p-4 text-base break-words ${TONES[tone]}`}>
       {children}
     </div>
   );

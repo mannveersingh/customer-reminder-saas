@@ -6,11 +6,11 @@ All services below have free tiers. Never paste real keys into git, chat, or cod
 
 ### Supabase
 1. Sign up at https://supabase.com and create a new project (free plan). Save the database password in a password manager.
-2. Open **Project Settings > API**. Copy:
+2. Open **Settings > API Keys** (and the **Connect** dialog for the URL). Copy:
    - **Project URL** (used as `SUPABASE_URL` / `VITE_SUPABASE_URL`)
-   - **anon public** key (used as `VITE_SUPABASE_ANON_KEY`, safe for the browser)
-   - **service_role** key (used as `SUPABASE_SERVICE_ROLE_KEY`, **secret**, Worker only)
-3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql` (see `supabase/README.md`).
+   - **publishable** key `sb_publishable_...` or the legacy **anon** key (used as `VITE_SUPABASE_ANON_KEY`, safe for the browser)
+   - **secret** key `sb_secret_...` or the legacy **service_role** key (used as `SUPABASE_SERVICE_ROLE_KEY`, **secret**, Worker only). Supabase retires the legacy keys in early 2027, so prefer the new ones.
+3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules.
 4. Auth settings:
    - [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration): set **Site URL** to `http://localhost:5173` while developing (your Pages URL later). Add `http://localhost:5173/**` to **Redirect URLs**, and later `https://your-pages-domain/**`. Confirmation and password reset emails link back to these.
    - [Email provider](https://supabase.com/dashboard/project/_/auth/providers?provider=Email): set **Minimum password length** to 8, so the server enforces the same rule as the app. Keep **Confirm email** on for real users. For quick local testing you can turn it off; signup then logs in straight away.
@@ -34,10 +34,11 @@ Repo: https://github.com/mannveersingh/customer-reminder-saas
 | --- | --- | --- | --- |
 | `VITE_SUPABASE_URL` | `apps/web/.env.local`, Pages variable | No | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | `apps/web/.env.local`, Pages variable | No | Anon key only |
-| `VITE_TURNSTILE_SITE_KEY` | `apps/web/.env.local`, Pages variable | No | Empty = dev-mode notice, works only with `npm run dev:web` |
+| `VITE_TURNSTILE_SITE_KEY` | `apps/web/.env.local`, Pages variable | No | Empty = dev-mode notice for login/signup. Shop orders always need a token: locally use the test key `1x00000000000000000000AA` |
+| `VITE_API_URL` | `apps/web/.env.local`, Pages variable | No | The Worker's URL. Locally `http://localhost:8787` |
 | `SUPABASE_URL` | `apps/api/.dev.vars`, Worker secret | No | Same project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Never in frontend or git |
-| `TURNSTILE_SECRET_KEY` | `apps/api/.dev.vars`, Worker secret, Supabase CAPTCHA setting | **Yes** | Never in frontend or git |
+| `TURNSTILE_SECRET_KEY` | `apps/api/.dev.vars`, Worker secret, Supabase CAPTCHA setting | **Yes** | Never in frontend or git. Locally the test secret `1x0000000000000000000000000000000AA` |
 | `ALLOWED_ORIGINS` | `apps/api/.dev.vars`, `wrangler.toml` `[vars]` | No | Comma-separated, e.g. `http://localhost:5173,https://your-pages-url` |
 
 Templates: `apps/web/.env.example` and `apps/api/.dev.vars.example`. Copy them and fill in:
@@ -62,9 +63,17 @@ npm test
 
 Run `dev:api` and `dev:web` in two separate terminals. Restart `dev:web` after changing `.env.local`.
 
+### Testing shop orders locally
+Orders go browser → Worker → Supabase, and the Worker always checks Turnstile. Use Cloudflare's test keys, which always pass:
+
+- `apps/web/.env.local`: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA` and `VITE_API_URL=http://localhost:8787`
+- `apps/api/.dev.vars`: your `SUPABASE_URL`, your secret key, `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`, `ALLOWED_ORIGINS=http://localhost:5173`
+
+With the test site key, login and signup also send a test token. That's fine while CAPTCHA protection is off in Supabase. Keep test keys out of production.
+
 ## 4. Deploy overview
 
-- **Web**: connect the GitHub repo to Cloudflare Pages. Root directory `apps/web`, build command `npm run build`, output `dist`. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_TURNSTILE_SITE_KEY` as Pages variables. A production build without the Turnstile key turns the login and signup forms off. Security headers come from `apps/web/public/_headers`. Then add the Pages URL to Supabase **URL Configuration** and turn on **CAPTCHA protection**.
+- **Web**: connect the GitHub repo to Cloudflare Pages. Root directory `apps/web`, build command `npm run build`, output `dist`. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TURNSTILE_SITE_KEY` and `VITE_API_URL` (the Worker's `https://…workers.dev` URL) as Pages variables. A production build without the Turnstile key turns the login and signup forms off. Security headers come from `apps/web/public/_headers`. Then add the Pages URL to Supabase **URL Configuration** and turn on **CAPTCHA protection**.
 - **API**: a GitHub Actions workflow will run `wrangler deploy` for `apps/api` (not added yet). Set Worker secrets with:
   ```bash
   cd apps/api

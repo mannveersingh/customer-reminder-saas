@@ -96,7 +96,7 @@ insert into public.due_items
 values
   ('a3000000-0000-4000-8000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
    'a0000000-0000-4000-8000-000000000001', 'reorder', 'Atta 5 kg', current_date + 20,
-   'a2000000-0000-4000-8000-000000000001', null),
+   'a1000000-0000-4000-8000-000000000001', null), -- reorder: source = the product
   ('a3000000-0000-4000-8000-000000000002', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
    'a0000000-0000-4000-8000-000000000001', 'payment', 'Udhaar', current_date,
    'a2000000-0000-4000-8000-000000000001', 37800),

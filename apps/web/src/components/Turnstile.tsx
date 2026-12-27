@@ -70,8 +70,9 @@ function TurnstileWidget({ onToken }: { onToken: (token: string | null) => void 
   return <div ref={box} className="mb-5 min-h-[65px]" />;
 }
 
-// Turnstile for a form. Supabase checks the token on its side (CAPTCHA protection setting).
-export function useCaptcha() {
+// Turnstile for a form. `checkedBy` is who checks the token: Supabase (login, signup)
+// can be told not to check it in dev; our Worker (shop orders) always checks it.
+export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase") {
   const [token, setToken] = useState<string | null>(null);
   const [round, setRound] = useState(0);
 
@@ -80,6 +81,14 @@ export function useCaptcha() {
   if (SITE_KEY) {
     widget = <TurnstileWidget key={round} onToken={setToken} />;
     blocker = token ? null : "Please complete the security check first.";
+  } else if (DEV_WITHOUT_KEY && checkedBy === "worker") {
+    const fix = "Orders need a Turnstile token even locally. Set VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA (Cloudflare's test key) in apps/web/.env.local.";
+    widget = (
+      <Alert tone="warning">
+        <strong>Dev mode:</strong> {fix}
+      </Alert>
+    );
+    blocker = fix;
   } else if (DEV_WITHOUT_KEY) {
     widget = (
       <Alert tone="warning">

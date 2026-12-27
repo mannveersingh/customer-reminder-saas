@@ -4,7 +4,7 @@
 
 A SaaS for local businesses in India, with two modes.
 
-**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, recording payments, and the Today page. Products, orders, jobs and plans are placeholders.
+**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, payments, the Today page, and shop mode (products with photos, the public order page, orders). Jobs and plans are placeholders.
 
 ## Modes
 
