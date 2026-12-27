@@ -13,10 +13,13 @@ export type DueItem = {
   sent_at: string | null;
   amount_paise: number | null;
   customer: { id: string; name: string; phone: string; opt_out_reminders: boolean };
+  // Set for service and AMC reminders that a machine created.
+  asset: { id: string; amc_expires_on: string | null } | null;
 };
 
 export const DUE_COLUMNS =
-  "id, kind, title, due_date, status, sent_at, amount_paise, customer:customers(id, name, phone, opt_out_reminders)";
+  "id, kind, title, due_date, status, sent_at, amount_paise, " +
+  "customer:customers(id, name, phone, opt_out_reminders), asset:assets(id, amc_expires_on)";
 
 // Still to be handled. Done and dismissed items drop off the lists.
 export const OPEN_STATUSES: DueStatus[] = ["pending", "sent", "snoozed"];
@@ -26,7 +29,10 @@ export function isOpen(due: DueItem) {
 }
 
 // Open items, earliest first. `until` limits to items due on or before that day.
-export async function openDues(businessId: string, opts: { until?: string; customerId?: string } = {}) {
+export async function openDues(
+  businessId: string,
+  opts: { until?: string; customerId?: string; kind?: DueKind } = {},
+) {
   let query = supabase
     .from("due_items")
     .select(DUE_COLUMNS)
@@ -37,6 +43,7 @@ export async function openDues(businessId: string, opts: { until?: string; custo
     .limit(500);
   if (opts.until) query = query.lte("due_date", opts.until);
   if (opts.customerId) query = query.eq("customer_id", opts.customerId);
+  if (opts.kind) query = query.eq("kind", opts.kind);
   return must(await query) as unknown as DueItem[];
 }
 

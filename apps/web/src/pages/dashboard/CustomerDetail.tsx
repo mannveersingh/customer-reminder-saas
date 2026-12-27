@@ -1,10 +1,14 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DueCard } from "../../components/DueCard";
+import { JobCard } from "../../components/JobCard";
 import { Alert, Badge, buttonClass, Card, Heading, Loading, PageError } from "../../components/ui";
+import { assetLabel, customerAssets, type Asset } from "../../lib/assets";
 import { hasService, hasShop, useCurrentBusiness } from "../../lib/business";
 import { getCustomer, type CustomerSummary } from "../../lib/customers";
-import { dayOf, formatDay, formatTime, todayIST } from "../../lib/dates";
+import { dayOf, dueLabel, formatDay, formatTime, todayIST } from "../../lib/dates";
 import { applyDueChange, openDues } from "../../lib/dues";
+import { customerJobs, type Job } from "../../lib/jobs";
 import { formatPaise } from "../../lib/money";
 import { supabase } from "../../lib/supabase";
 import { must, useLoad } from "../../lib/useLoad";
@@ -24,8 +28,8 @@ function placeDay(day: string, savedAt: string) {
   return { sortAt: Date.parse(`${day}T12:00:00+05:30`), when: formatDay(day) };
 }
 
-async function loadCustomerPage(businessId: string, id: string) {
-  const [customer, summary, dues, orders, jobs, payments, sent] = await Promise.all([
+async function loadCustomerPage(businessId: string, id: string, service: boolean) {
+  const [customer, summary, dues, orders, jobs, payments, sent, assets, jobCards] = await Promise.all([
     getCustomer(businessId, id),
     supabase
       .from("customer_summary")
@@ -69,6 +73,8 @@ async function loadCustomerPage(businessId: string, id: string) {
       .order("sent_at", { ascending: false })
       .limit(HISTORY_SIZE)
       .then(must),
+    service ? customerAssets(businessId, id) : Promise.resolve([] as Asset[]),
+    service ? customerJobs(businessId, id) : Promise.resolve([] as Job[]),
   ]);
   if (!customer) return null;
 
@@ -105,14 +111,16 @@ async function loadCustomerPage(businessId: string, id: string) {
   ];
   events.sort((a, b) => b.sortAt - a.sortAt);
 
-  return { customer, summary: summary as CustomerSummary | null, dues, history: events.slice(0, 50) };
+  return { customer, summary: summary as CustomerSummary | null, dues, history: events.slice(0, 50), assets, jobs: jobCards };
 }
 
 export default function CustomerDetail() {
   const { id = "" } = useParams();
   const { business } = useCurrentBusiness();
   const today = todayIST();
-  const page = useLoad(`customer-page:${business.id}:${id}`, () => loadCustomerPage(business.id, id));
+  const service = hasService(business.type);
+  const page = useLoad(`customer-page:${business.id}:${id}`, () => loadCustomerPage(business.id, id, service));
+  const [jobMessage, setJobMessage] = useState("");
 
   if (page.loading && !page.data) return <Loading />;
   if (page.error) return <PageError message={page.error} onRetry={page.reload} />;
@@ -127,8 +135,11 @@ export default function CustomerDetail() {
     );
   }
 
-  const { customer, summary, dues, history } = page.data;
+  const { customer, summary, dues, history, assets, jobs } = page.data;
   const balance = summary?.balance_paise ?? 0;
+  // Each machine's next service is its open service reminder (dues are soonest first).
+  const nextService = (assetId: string) => dues.find((d) => d.kind === "service" && d.asset?.id === assetId)?.due_date;
+  const firstService = dues.find((d) => d.kind === "service")?.due_date;
 
   return (
     <>
@@ -158,6 +169,9 @@ export default function CustomerDetail() {
           value={formatPaise(Math.abs(balance))}
           alert={balance > 0}
         />
+        {service && firstService && (
+          <Stat label="Next service" value={dueLabel(firstService, today)} alert={firstService < today} />
+        )}
       </dl>
       <p className="mb-5 text-sm text-gray-600">Udhaar = delivered orders + done jobs − payments received.</p>
 
@@ -172,6 +186,82 @@ export default function CustomerDetail() {
       <Link to={`/dashboard/customers/${customer.id}/edit`} className={buttonClass("secondary", "mb-8", "sm")}>
         Edit customer
       </Link>
+
+      {service && (
+        <section className="mb-8">
+          <h2 className="mb-1 text-lg font-bold">Machines</h2>
+          <p className="mb-3 text-sm text-gray-600">Customer ki machines aur agli service.</p>
+          {assets.length === 0 ? (
+            <Alert>No machines yet.</Alert>
+          ) : (
+            <ul className="divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200">
+              {assets.map((a) => {
+                const next = nextService(a.id);
+                const amcOver = a.amc_expires_on !== null && a.amc_expires_on < today;
+                return (
+                  <li key={a.id}>
+                    <Link to={`/dashboard/machines/${a.id}`} className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 hover:bg-gray-50">
+                      <span className="min-w-0">
+                        <span className="block text-lg font-semibold break-words">
+                          {assetLabel(a)}
+                          {a.model ? <span className="font-normal text-gray-600"> · {a.model}</span> : null}
+                        </span>
+                        <span className={`block text-sm ${next && next < today ? "font-semibold text-red-700" : "text-gray-700"}`}>
+                          {next
+                            ? `Next service: ${formatDay(next, today)} (${dueLabel(next, today)})`
+                            : a.service_interval_days
+                              ? `Service every ${a.service_interval_days} days`
+                              : "No service schedule"}
+                        </span>
+                        {a.amc_expires_on && (
+                          <span className={`block text-sm ${amcOver ? "font-semibold text-red-700" : "text-gray-700"}`}>
+                            AMC {amcOver ? "ended" : "till"} {formatDay(a.amc_expires_on, today)}
+                          </span>
+                        )}
+                      </span>
+                      <span aria-hidden="true" className="text-2xl text-gray-400">
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Link to={`/dashboard/customers/${customer.id}/machines/new`} className={buttonClass("secondary", "mt-3")}>
+            + Add machine
+          </Link>
+        </section>
+      )}
+
+      {service && (
+        <section className="mb-8">
+          <h2 className="mb-3 text-lg font-bold">Jobs</h2>
+          {jobMessage && <Alert tone="success">{jobMessage}</Alert>}
+          {jobs.length === 0 ? (
+            <Alert>No jobs yet.</Alert>
+          ) : (
+            <ul className="space-y-3">
+              {jobs.map((j) => (
+                <JobCard
+                  key={j.id}
+                  job={j}
+                  business={business}
+                  today={today}
+                  showCustomer={false}
+                  onChanged={(text) => {
+                    setJobMessage(text);
+                    page.reload();
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+          <Link to={`/dashboard/jobs/new?customer=${customer.id}`} className={buttonClass("secondary", "mt-3")}>
+            + Add job
+          </Link>
+        </section>
+      )}
 
       <h2 className="mb-1 text-lg font-bold">Upcoming dues</h2>
       <p className="mb-3 text-sm text-gray-600">Aane wale reminders.</p>

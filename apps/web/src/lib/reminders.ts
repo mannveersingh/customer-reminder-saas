@@ -22,6 +22,8 @@ export type ReminderInput = {
   kind: DueKind;
   title: string;
   dueDate: string;
+  // For AMC: the day the AMC ends. A machine's reminder comes 15 days before that.
+  amcEndsOn?: string | null;
   amountPaise: number | null;
   customerName: string;
   businessName: string;
@@ -40,8 +42,9 @@ export function reminderMessage(r: ReminderInput): string {
     case "service":
       return `${hello} Aapke ${r.title} ki service due hai. Kis din technician bhejun? ${STOP}`;
     case "amc": {
-      const when = formatDay(r.dueDate, r.today);
-      const ends = r.dueDate < r.today ? `${when} ko khatam ho gaya hai` : `${when} ko khatam ho raha hai`;
+      const endsOn = r.amcEndsOn ?? r.dueDate;
+      const when = formatDay(endsOn, r.today);
+      const ends = endsOn < r.today ? `${when} ko khatam ho gaya hai` : `${when} ko khatam ho raha hai`;
       return `${hello} Aapke ${r.title} ka AMC ${ends}. Renew karwana hai? Reply karke bata dijiye. ${STOP}`;
     }
     case "payment": {

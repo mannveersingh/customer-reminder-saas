@@ -182,6 +182,59 @@ export const productSchema = z.object({
   sort_order: wholeNumber(0, 9999, "Enter a number from 0 to 9999", 0),
 });
 
+// Empty means "no date".
+const optionalDay = z.string().transform((value, ctx) => {
+  if (value === "") return null;
+  if (!isValidDay(value)) {
+    ctx.addIssue({ code: "custom", message: "Choose a date" });
+    return z.NEVER;
+  }
+  return value;
+});
+
+const pastDay = optionalDay.refine((v) => v === null || v <= todayIST(), "This date can't be in the future");
+
+export const assetSchema = z
+  .object({
+    type: z.string().trim().min(1, "Choose the machine").max(50, "Too long (max 50 letters)"),
+    brand: optionalText(100, "Brand is too long (max 100 letters)"),
+    model: optionalText(100, "Model is too long (max 100 letters)"),
+    installed_on: pastDay,
+    last_service_on: pastDay,
+    service_interval_days: wholeNumber(1, 3650, "Enter days from 1 to 3650, or leave it empty", null),
+    amc_expires_on: optionalDay,
+  })
+  .refine((a) => !a.installed_on || !a.last_service_on || a.last_service_on >= a.installed_on, {
+    path: ["last_service_on"],
+    message: "Last service can't be before the machine was installed",
+  });
+
+// Empty means no charge (₹0).
+const jobAmountSchema = z.string().transform((value, ctx) => {
+  if (value.trim() === "") return 0;
+  const paise = parseRupees(value);
+  if (paise === null) {
+    ctx.addIssue({ code: "custom", message: amountMessage });
+    return z.NEVER;
+  }
+  return paise;
+});
+
+export const jobSchema = z.object({
+  customer_id: z.string().min(1, "Choose a customer"),
+  asset_id: z.string().transform((v) => (v === "" ? null : v)),
+  title: z.string().trim().min(1, "Write what the job is").max(200, "Too long (max 200 letters)"),
+  scheduled_on: daySchema,
+  amount_paise: jobAmountSchema,
+  note: optionalText(500, "Note is too long (max 500 letters)"),
+});
+
+export const cancelReasonSchema = z
+  .string()
+  .trim()
+  .min(1, "Write why the job is cancelled")
+  .max(200, "Too long (max 200 letters)");
+
 // The public order form (the Worker checks it again).
 export const orderCustomerSchema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(100, "Name is too long"),

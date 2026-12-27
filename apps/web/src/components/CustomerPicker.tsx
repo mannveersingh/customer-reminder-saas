@@ -7,7 +7,7 @@ import { TextField } from "./ui";
 
 type Props = {
   businessId: string;
-  value: Customer | null;
+  value: Pick<Customer, "id" | "name" | "phone"> | null;
   onChange: (customer: Customer | null) => void;
   error?: string;
 };

@@ -72,14 +72,18 @@ values
    37800, 'delivered', 'pending')
 on conflict do nothing;
 
+-- The machines' service and AMC reminders are added by a trigger (0005_service.sql):
+-- AC service in 5 days, AC AMC reminder today, RO service today.
 insert into public.assets
-  (id, business_id, customer_id, type, brand, model, installed_on, amc_expires_on)
+  (id, business_id, customer_id, type, brand, model, installed_on, amc_expires_on,
+   service_interval_days, last_service_on)
 values
   ('b1000000-0000-4000-8000-000000000001', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
    'b0000000-0000-4000-8000-000000000001', 'AC', 'Voltas', '1.5 ton split',
-   current_date - 350, current_date + 15),
+   current_date - 350, current_date + 15, 90, current_date - 85),
   ('b1000000-0000-4000-8000-000000000002', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-   'b0000000-0000-4000-8000-000000000002', 'RO', 'Kent', 'Grand', current_date - 180, null)
+   'b0000000-0000-4000-8000-000000000002', 'RO', 'Kent', 'Grand', current_date - 180, null,
+   180, null)
 on conflict do nothing;
 
 insert into public.jobs
@@ -99,13 +103,7 @@ values
    'a1000000-0000-4000-8000-000000000001', null), -- reorder: source = the product
   ('a3000000-0000-4000-8000-000000000002', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
    'a0000000-0000-4000-8000-000000000001', 'payment', 'Udhaar', current_date,
-   'a2000000-0000-4000-8000-000000000001', 37800),
-  ('b3000000-0000-4000-8000-000000000001', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-   'b0000000-0000-4000-8000-000000000001', 'amc', 'AC', current_date + 15,
-   'b1000000-0000-4000-8000-000000000001', null),
-  ('b3000000-0000-4000-8000-000000000002', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-   'b0000000-0000-4000-8000-000000000002', 'service', 'RO', current_date + 5,
-   'b1000000-0000-4000-8000-000000000002', null)
+   'a2000000-0000-4000-8000-000000000001', 37800)
 on conflict do nothing;
 
 insert into public.payments (id, business_id, customer_id, amount_paise, method, note)

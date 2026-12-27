@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { Business } from "../lib/business";
+import { hasService, type Business } from "../lib/business";
 import { addDays, DUE_GROUPS, dueGroup, dueLabel, formatTime, type DueGroup } from "../lib/dates";
 import { updateDue, type DueChanges, type DueItem } from "../lib/dues";
 import { dbErrorMessage } from "../lib/errors";
 import { formatPaise } from "../lib/money";
-import { DUE_KINDS, reminderMessage, whatsappLink } from "../lib/reminders";
+import { DUE_KINDS, reminderMessage } from "../lib/reminders";
+import { ReminderButton } from "./ReminderButton";
 import { Alert, Badge, Button, buttonClass } from "./ui";
 
 type CardProps = {
@@ -17,7 +18,7 @@ type CardProps = {
 };
 
 export function DueCard({ due, business, today, onChange, showCustomer = true }: CardProps) {
-  const [mode, setMode] = useState<"actions" | "asking" | "snooze">("actions");
+  const [mode, setMode] = useState<"actions" | "snooze">("actions");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { customer } = due;
@@ -27,6 +28,7 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
     kind: due.kind,
     title: due.title,
     dueDate: due.due_date,
+    amcEndsOn: due.asset?.amc_expires_on,
     amountPaise: due.amount_paise,
     customerName: customer.name,
     businessName: business.name,
@@ -77,20 +79,6 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
         </div>
       )}
 
-      {mode === "asking" && (
-        <div className="mt-3 rounded-xl border border-accent/30 bg-accent-soft p-3">
-          <p className="mb-2 text-base font-semibold">Message bheja? (Did you send it?)</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="sm" onClick={() => save({ status: "sent" })} disabled={busy}>
-              Haan, bheja
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => setMode("actions")} disabled={busy}>
-              Nahi
-            </Button>
-          </div>
-        </div>
-      )}
-
       {mode === "snooze" && (
         <div className="mt-3">
           <p className="mb-2 text-base font-semibold">Remind again on</p>
@@ -111,17 +99,15 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
       {mode === "actions" && (
         <div className="mt-3 space-y-2">
           {!customer.opt_out_reminders && (
-            // A real link (not window.open) so phones open the WhatsApp app. The owner
-            // still has to tap send there; we only ask afterwards whether they did.
-            <a
-              href={whatsappLink(customer.phone, message)}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMode("asking")}
-              className={buttonClass()}
+            <ReminderButton phone={customer.phone} message={message} onSent={() => save({ status: "sent" })} />
+          )}
+          {due.kind === "service" && hasService(business.type) && (
+            <Link
+              to={`/dashboard/jobs/new?customer=${customer.id}${due.asset ? `&asset=${due.asset.id}` : ""}`}
+              className={buttonClass("secondary")}
             >
-              WhatsApp reminder
-            </a>
+              Book job
+            </Link>
           )}
           <div className="grid grid-cols-3 gap-2">
             <Button size="sm" variant="secondary" onClick={() => save({ status: "done" })} disabled={busy}>

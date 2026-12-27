@@ -10,7 +10,7 @@ All services below have free tiers. Never paste real keys into git, chat, or cod
    - **Project URL** (used as `SUPABASE_URL` / `VITE_SUPABASE_URL`)
    - **publishable** key `sb_publishable_...` or the legacy **anon** key (used as `VITE_SUPABASE_ANON_KEY`, safe for the browser)
    - **secret** key `sb_secret_...` or the legacy **service_role** key (used as `SUPABASE_SERVICE_ROLE_KEY`, **secret**, Worker only). Supabase retires the legacy keys in early 2027, so prefer the new ones.
-3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules.
+3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules.
 4. Auth settings:
    - [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration): set **Site URL** to `http://localhost:5173` while developing (your Pages URL later). Add `http://localhost:5173/**` to **Redirect URLs**, and later `https://your-pages-domain/**`. Confirmation and password reset emails link back to these.
    - [Email provider](https://supabase.com/dashboard/project/_/auth/providers?provider=Email): set **Minimum password length** to 8, so the server enforces the same rule as the app. Keep **Confirm email** on for real users. For quick local testing you can turn it off; signup then logs in straight away.

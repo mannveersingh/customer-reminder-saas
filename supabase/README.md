@@ -6,13 +6,14 @@
 | `migrations/0002_slug_change_once.sql` | Owners can change their public link (slug) only once |
 | `migrations/0003_reminders.sql` | Reminder sent time, amount on payment dues, per-customer totals (`customer_summary`) |
 | `migrations/0004_shop.sql` | Product photos (Storage bucket and rules), public orders through the Worker, payments against orders |
+| `migrations/0005_service.sql` | Machine service schedules and their reminders, finishing jobs with payment, payments against jobs |
 | `seed.sql` | Demo data for testing only |
 
 ## 1. Run the SQL in the Supabase dashboard
 
 1. Open your project at https://supabase.com/dashboard, then **SQL Editor > New query**.
 2. Paste all of `migrations/0001_init.sql` and click **Run**. Expected: "Success. No rows returned". The file runs in one transaction, so an error leaves nothing half-created. Run it only once.
-3. Do the same with `0002_slug_change_once.sql`, `0003_reminders.sql` and `0004_shop.sql`, in that order. The web app needs all of them: without them, pages show "Could not load" errors.
+3. Do the same with `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql` and `0005_service.sql`, in that order. The web app needs all of them: without them, pages show "Could not load" errors.
 4. **On a test project only:** open another new query, paste all of `seed.sql` and click **Run**. It adds two demo businesses, `demo-kirana` (owner A, shop) and `demo-cooling` (owner B, service). The demo users have no password, so nobody can log in as them.
 
 ## 2. Make yourself admin
@@ -128,5 +129,8 @@ rollback;
 - **Public orders** are created only by `create_public_order()`, which only `service_role` (the Worker) may run. In one transaction it takes names and prices from `products` (never from the request), refuses closed shops and unavailable items, applies the monthly order limit, finds or adds the customer by phone, saves the order and sets reorder reminders (`due_date` = today + `reorder_days`, India time). A repeated `request_id` returns the first order instead of creating a second one. If the customer limit is full the order is still saved, without a customer record.
 - **Product photos** are in the public `product-images` bucket (jpg/png/webp, max 5 MB, enforced by Storage). Owners can add or delete files only in their own `<business_id>/` folder. `products.image_path` must point into the product's own business folder.
 - **Payments against an order** (`payments.order_id`) set the order's `payment_status` through a trigger: partial or paid, from the total paid.
+- **Machine reminders** are kept by a trigger on `assets`. Service due = last service date (or installed date, or the day it was added) + `service_interval_days`. AMC due = `amc_expires_on` − 15 days. Changing those fields moves the open reminder; clearing them dismisses it. A machine's reminders point at it (`due_items.asset_id`) and are deleted with it.
+- **Finishing a job**: `complete_job()` marks it done and records the payment in one step, with the owner's own permissions. A done job on a machine sets the machine's last service date, which marks its open service reminder done and adds the next one (done date + interval).
+- **Payments against a job** (`payments.job_id`) set the job's payment status, like orders.
 - **The public link changes only once.** A trigger stamps `slug_changed_at` on the first change and refuses the next one. Owners cannot write that column. To allow one more change, run `update public.businesses set slug_changed_at = null where slug = 'their-slug';` in the SQL editor.
 - **Expected Security Advisor warnings:** "Security Definer View" on both public views (they expose selected columns without opening the tables), and security definer functions callable by logged-in users: `current_business_ids()` and `is_admin()` (the RLS policies need them) and `admin_set_business_plan()` (it checks the admin role itself).

@@ -1,16 +1,50 @@
 import { Link } from "react-router-dom";
 import { DueGroups } from "../../components/DueCard";
 import { Alert, buttonClass, Heading, Loading, PageError } from "../../components/ui";
-import { hasShop, useCurrentBusiness } from "../../lib/business";
-import { todayIST } from "../../lib/dates";
+import { AMC_WINDOW_DAYS } from "../../lib/assets";
+import { hasService, hasShop, useCurrentBusiness } from "../../lib/business";
+import { addDays, todayIST } from "../../lib/dates";
 import { applyDueChange, openDues } from "../../lib/dues";
 import { formatPaise } from "../../lib/money";
 import { SECTIONS } from "../../lib/sections";
 import { supabase } from "../../lib/supabase";
 import { must, useLoad } from "../../lib/useLoad";
 
-async function loadToday(businessId: string, today: string, shop: boolean) {
-  const [dues, newOrders, balances] = await Promise.all([
+// Counts rows without loading them.
+async function count(query: PromiseLike<{ count: number | null; error: unknown }>) {
+  const r = await query;
+  if (r.error) throw r.error;
+  return r.count ?? 0;
+}
+
+// Service businesses: jobs for today (and late ones), services due in the next 7 days
+// (late ones too), and AMCs ending in the next 60 days.
+function serviceCounts(businessId: string, today: string) {
+  const head = { count: "exact" as const, head: true };
+  return Promise.all([
+    count(supabase.from("jobs").select("id", head).eq("business_id", businessId).eq("status", "pending").lte("scheduled_on", today)),
+    count(
+      supabase
+        .from("due_items")
+        .select("id", head)
+        .eq("business_id", businessId)
+        .eq("kind", "service")
+        .in("status", ["pending", "sent", "snoozed"])
+        .lte("due_date", addDays(today, 7)),
+    ),
+    count(
+      supabase
+        .from("assets")
+        .select("id", head)
+        .eq("business_id", businessId)
+        .gte("amc_expires_on", today)
+        .lte("amc_expires_on", addDays(today, AMC_WINDOW_DAYS)),
+    ),
+  ]).then(([jobsToday, servicesDue, amcEnding]) => ({ jobsToday, servicesDue, amcEnding }));
+}
+
+async function loadToday(businessId: string, today: string, shop: boolean, service: boolean) {
+  const [dues, newOrders, balances, serviceStats] = await Promise.all([
     openDues(businessId, { until: today }),
     shop
       ? supabase
@@ -30,9 +64,10 @@ async function loadToday(businessId: string, today: string, shop: boolean) {
       .eq("business_id", businessId)
       .gt("balance_paise", 0)
       .then(must),
+    service ? serviceCounts(businessId, today) : Promise.resolve(null),
   ]);
   const pendingPaise = (balances as { balance_paise: number }[]).reduce((sum, b) => sum + b.balance_paise, 0);
-  return { dues, newOrders, pendingPaise };
+  return { dues, newOrders, pendingPaise, serviceStats };
 }
 
 // Two-line labels still fit the 48px tap height.
@@ -42,7 +77,9 @@ export default function Today() {
   const { business } = useCurrentBusiness();
   const today = todayIST();
   const shop = hasShop(business.type);
-  const page = useLoad(`today:${business.id}:${today}`, () => loadToday(business.id, today, shop));
+  const service = hasService(business.type);
+  const page = useLoad(`today:${business.id}:${today}`, () => loadToday(business.id, today, shop, service));
+  const stats = page.data?.serviceStats;
 
   const dues = page.data?.dues ?? [];
   const overdue = dues.filter((d) => d.due_date < today).length;
@@ -61,10 +98,18 @@ export default function Today() {
             <Tile label="Due today" value={String(dueToday)} to="/dashboard/dues" />
             <Tile label="Overdue" value={String(overdue)} to="/dashboard/dues" alert={overdue > 0} />
             {shop && <Tile label="New orders" value={String(page.data.newOrders)} to="/dashboard/orders?status=new" />}
+            {stats && <Tile label="Jobs today" value={String(stats.jobsToday)} to="/dashboard/jobs" />}
+            {stats && <Tile label="Services due this week" value={String(stats.servicesDue)} to="/dashboard/dues" />}
+            {stats && <Tile label="AMC ending soon" value={String(stats.amcEnding)} to="/dashboard/amc" alert={stats.amcEnding > 0} />}
             <Tile label="Pending payments" value={formatPaise(page.data.pendingPaise)} />
           </div>
 
-          <div className="mb-8 grid grid-cols-3 gap-2">
+          <div className={`mb-8 grid gap-2 ${service ? "grid-cols-2" : "grid-cols-3"}`}>
+            {service && (
+              <Link to="/dashboard/jobs/new" className={buttonClass("secondary", QUICK, "sm")}>
+                Add job
+              </Link>
+            )}
             <Link to="/dashboard/customers/new" className={buttonClass("secondary", QUICK, "sm")}>
               Add customer
             </Link>

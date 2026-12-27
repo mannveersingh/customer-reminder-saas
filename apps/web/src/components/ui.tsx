@@ -9,7 +9,7 @@ import { APP_NAME } from "../config";
 import { logout } from "../lib/auth";
 
 type Variant = "primary" | "secondary";
-type Size = "md" | "sm";
+type Size = "lg" | "md" | "sm";
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-accent text-white hover:bg-accent-dark",
@@ -17,10 +17,15 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 // "sm" keeps the same tap height but fits three buttons side by side on a small phone.
-const SIZES: Record<Size, string> = { md: "px-5 text-lg", sm: "px-2 text-base" };
+// "lg" is for the one main action a technician taps, like "Job done".
+const SIZES: Record<Size, string> = {
+  lg: "min-h-14 px-5 text-xl",
+  md: "min-h-12 px-5 text-lg",
+  sm: "min-h-12 px-2 text-base",
+};
 
 export function buttonClass(variant: Variant = "primary", extra = "", size: Size = "md") {
-  return `flex min-h-12 w-full items-center justify-center rounded-xl text-center font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 ${SIZES[size]} ${VARIANTS[variant]} ${extra}`;
+  return `flex w-full items-center justify-center rounded-xl text-center font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 ${SIZES[size]} ${VARIANTS[variant]} ${extra}`;
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size };

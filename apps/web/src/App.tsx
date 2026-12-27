@@ -3,6 +3,8 @@ import { Loading } from "./components/ui";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { BusinessProvider } from "./lib/business";
 import Bill from "./pages/Bill";
+import Amc from "./pages/dashboard/Amc";
+import AssetFormPage from "./pages/dashboard/AssetForm";
 import ComingSoon from "./pages/dashboard/ComingSoon";
 import CustomerDetail from "./pages/dashboard/CustomerDetail";
 import CustomerFormPage from "./pages/dashboard/CustomerForm";
@@ -10,6 +12,8 @@ import CustomerImport from "./pages/dashboard/CustomerImport";
 import Customers from "./pages/dashboard/Customers";
 import DueFormPage from "./pages/dashboard/DueForm";
 import Dues from "./pages/dashboard/Dues";
+import JobFormPage from "./pages/dashboard/JobForm";
+import Jobs from "./pages/dashboard/Jobs";
 import DashboardLayout from "./pages/dashboard/Layout";
 import More from "./pages/dashboard/More";
 import OrderDetail from "./pages/dashboard/OrderDetail";
@@ -63,12 +67,17 @@ export default function App() {
             <Route path="customers/import" element={<CustomerImport />} />
             <Route path="customers/:id" element={<CustomerDetail />} />
             <Route path="customers/:id/edit" element={<CustomerFormPage />} />
+            <Route path="customers/:id/machines/new" element={<AssetFormPage />} />
+            <Route path="machines/:assetId" element={<AssetFormPage />} />
             <Route path="dues" element={<Dues />} />
             <Route path="dues/new" element={<DueFormPage />} />
             <Route path="products" element={<Products />} />
             <Route path="products/new" element={<ProductFormPage />} />
             <Route path="products/:id" element={<ProductFormPage />} />
-            <Route path="jobs" element={<ComingSoon id="jobs" />} />
+            <Route path="jobs" element={<Jobs />} />
+            <Route path="jobs/new" element={<JobFormPage />} />
+            <Route path="jobs/:id/edit" element={<JobFormPage />} />
+            <Route path="amc" element={<Amc />} />
             <Route path="orders" element={<Orders />} />
             <Route path="orders/:id" element={<OrderDetail />} />
             <Route

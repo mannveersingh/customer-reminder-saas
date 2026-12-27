@@ -33,9 +33,11 @@ export function sectionsFor(type: BusinessType): Section[] {
 }
 
 // The menu section a page belongs to, e.g. /dashboard/customers/123 -> Customers.
-// The dues pages open from Today, so they belong to Today.
+// Dues open from Today, machines from a customer, AMC renewals from Jobs.
 export function sectionForPath(path: string): Section | undefined {
   if (path === "/dashboard" || path.startsWith("/dashboard/dues")) return SECTIONS.today;
+  if (path.startsWith("/dashboard/machines")) return SECTIONS.customers;
+  if (path.startsWith("/dashboard/amc")) return SECTIONS.jobs;
   return Object.values(SECTIONS).find(
     (s) => s.path !== "/dashboard" && (path === s.path || path.startsWith(`${s.path}/`)),
   );
