@@ -3,13 +3,15 @@
 | File | What it does |
 | --- | --- |
 | `migrations/0001_init.sql` | Tables, Row Level Security (RLS), grants, plan limits, audit log |
+| `migrations/0002_slug_change_once.sql` | Owners can change their public link (slug) only once |
 | `seed.sql` | Demo data for testing only |
 
 ## 1. Run the SQL in the Supabase dashboard
 
 1. Open your project at https://supabase.com/dashboard, then **SQL Editor > New query**.
 2. Paste all of `migrations/0001_init.sql` and click **Run**. Expected: "Success. No rows returned". The file runs in one transaction, so an error leaves nothing half-created. Run it only once.
-3. **On a test project only:** open another new query, paste all of `seed.sql` and click **Run**. It adds two demo businesses, `demo-kirana` (owner A, shop) and `demo-cooling` (owner B, service). The demo users have no password, so nobody can log in as them.
+3. Do the same with `migrations/0002_slug_change_once.sql`. The web app needs it: without it, the dashboard shows "Could not load your business".
+4. **On a test project only:** open another new query, paste all of `seed.sql` and click **Run**. It adds two demo businesses, `demo-kirana` (owner A, shop) and `demo-cooling` (owner B, service). The demo users have no password, so nobody can log in as them.
 
 ## 2. Make yourself admin
 
@@ -119,4 +121,5 @@ rollback;
 - **Owners can only submit plan payments as `pending`.** They cannot edit or delete them.
 - **`anon` reads only `public_businesses` and `public_products`.** Public orders go through the Worker using `service_role`.
 - **Plan limits are database triggers**, so they also apply to the Worker.
+- **The public link changes only once.** A trigger stamps `slug_changed_at` on the first change and refuses the next one. Owners cannot write that column. To allow one more change, run `update public.businesses set slug_changed_at = null where slug = 'their-slug';` in the SQL editor.
 - **Expected Security Advisor warnings:** "Security Definer View" on both public views (they expose selected columns without opening the tables), and security definer functions callable by logged-in users: `current_business_ids()` and `is_admin()` (the RLS policies need them) and `admin_set_business_plan()` (it checks the admin role itself).

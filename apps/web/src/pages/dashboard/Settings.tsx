@@ -1,0 +1,234 @@
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { CopyLink, PlanInfo, SLUG_TAKEN, SlugField, TypePicker, useSlugCheck } from "../../components/BusinessFields";
+import { Alert, Button, Card, Heading, TextField } from "../../components/ui";
+import { hasShop, publicLink, updateBusiness, useCurrentBusiness, type Business } from "../../lib/business";
+import { dbErrorMessage } from "../../lib/errors";
+import { SECTIONS, sectionsFor } from "../../lib/sections";
+import { businessDetailsSchema, fieldErrors, slugSchema, type FieldErrors } from "../../lib/validation";
+
+type Props = { business: Business; onSaved: (business: Business) => void };
+
+export default function Settings() {
+  const { business, setBusiness } = useCurrentBusiness();
+  return (
+    <>
+      <Heading title="Settings" hint={SECTIONS.settings.hint} />
+      <OpenToggle business={business} onSaved={setBusiness} />
+      <DetailsForm business={business} onSaved={setBusiness} />
+      <LinkSection business={business} onSaved={setBusiness} />
+      <Card title="Plan">
+        <PlanInfo plan={business.plan} expiresAt={business.plan_expires_at} />
+        <Link to="/dashboard/plans" className="mt-2 inline-block py-2 text-base font-medium text-accent underline">
+          See plans
+        </Link>
+      </Card>
+    </>
+  );
+}
+
+// Saves as soon as it is tapped, like a light switch.
+function OpenToggle({ business, onSaved }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const open = business.is_open;
+
+  async function toggle() {
+    setBusy(true);
+    setError("");
+    const { business: saved, error } = await updateBusiness(business.id, { is_open: !open });
+    setBusy(false);
+    if (error || !saved) return setError(error ? dbErrorMessage(error) : "Could not save.");
+    onSaved(saved);
+  }
+
+  return (
+    <Card title="Open or closed">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={open}
+        onClick={toggle}
+        disabled={busy}
+        className="flex min-h-14 w-full items-center justify-between gap-4 rounded-xl border border-gray-300 px-4 text-left disabled:opacity-50"
+      >
+        <span className="text-lg font-semibold">{open ? "Open (Khula hai)" : "Closed (Band hai)"}</span>
+        <span className={`relative h-8 w-14 shrink-0 rounded-full ${open ? "bg-accent" : "bg-gray-300"}`}>
+          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white ${open ? "left-7" : "left-1"}`} />
+        </span>
+      </button>
+      <p className="mt-2 text-sm text-gray-600">
+        {open
+          ? "Customers can see your page and place orders."
+          : "Your page shows you are closed. Customers can't place new orders."}
+      </p>
+      {error && (
+        <div className="mt-3">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function DetailsForm({ business, onSaved }: Props) {
+  const [values, setValues] = useState({
+    name: business.name,
+    type: business.type,
+    city: business.city ?? "",
+    whatsapp_number: business.whatsapp_number ?? "",
+    upi_id: business.upi_id ?? "",
+  });
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Sections the new type would hide, e.g. "Products, Orders" when switching to Service.
+  const hidden = sectionsFor(business.type)
+    .filter((s) => !s.types.includes(values.type))
+    .map((s) => s.label);
+
+  function update<K extends keyof typeof values>(field: K, value: (typeof values)[K]) {
+    setValues((v) => ({ ...v, [field]: value }));
+    setMessage(null);
+  }
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setMessage(null);
+    const parsed = businessDetailsSchema.safeParse(values);
+    if (!parsed.success) return setErrors(fieldErrors(parsed.error));
+    setErrors({});
+
+    setBusy(true);
+    const { business: saved, error } = await updateBusiness(business.id, parsed.data);
+    setBusy(false);
+    if (error || !saved) return setMessage({ tone: "error", text: error ? dbErrorMessage(error) : "Could not save." });
+    onSaved(saved);
+    setMessage({ tone: "success", text: "Saved." });
+  }
+
+  return (
+    <Card title="Business details">
+      <form onSubmit={onSubmit} noValidate>
+        <TextField
+          label="Business name"
+          value={values.name}
+          onChange={(e) => update("name", e.target.value)}
+          maxLength={100}
+          error={errors.name}
+        />
+        <p className="mb-2 text-base font-medium">Business type</p>
+        <TypePicker value={values.type} onChange={(t) => update("type", t)} />
+        {hidden.length > 0 && (
+          <Alert tone="warning">{hidden.join(" and ")} will be hidden from the menu. Nothing is deleted.</Alert>
+        )}
+        <TextField
+          label="City"
+          value={values.city}
+          onChange={(e) => update("city", e.target.value)}
+          maxLength={100}
+          error={errors.city}
+        />
+        <TextField
+          label="WhatsApp number"
+          prefix="+91"
+          type="tel"
+          inputMode="tel"
+          value={values.whatsapp_number}
+          onChange={(e) => update("whatsapp_number", e.target.value)}
+          error={errors.whatsapp_number}
+        />
+        <TextField
+          label={hasShop(values.type) ? "UPI ID (recommended)" : "UPI ID (optional)"}
+          value={values.upi_id}
+          onChange={(e) => update("upi_id", e.target.value)}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="yourname@okhdfcbank"
+          error={errors.upi_id}
+        />
+        {message && <Alert tone={message.tone}>{message.text}</Alert>}
+        <Button type="submit" disabled={busy}>
+          {busy ? "Saving…" : "Save changes"}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+// The link can be changed once. The database enforces this (0002_slug_change_once.sql).
+function LinkSection({ business, onSaved }: Props) {
+  const [editing, setEditing] = useState(false);
+  const [slug, setSlug] = useState(business.slug);
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const status = useSlugCheck(slug, business.slug);
+  const canChange = business.slug_changed_at === null;
+
+  function cancel() {
+    setEditing(false);
+    setSlug(business.slug);
+    setError("");
+    setFormError("");
+  }
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFormError("");
+    const parsed = slugSchema.safeParse(slug);
+    if (!parsed.success) return setError(parsed.error.issues[0].message);
+    if (slug === business.slug) return setError("This is already your link.");
+    if (status.state === "taken") return setError(SLUG_TAKEN);
+    setError("");
+    const ok = window.confirm(
+      `Change your link to ${publicLink(slug)}?\n\nYour old link will stop working. You can do this only once.`,
+    );
+    if (!ok) return;
+
+    setBusy(true);
+    const { business: saved, error } = await updateBusiness(business.id, { slug });
+    setBusy(false);
+    if (error?.code === "23505") return setError(SLUG_TAKEN);
+    if (error || !saved) return setFormError(error ? dbErrorMessage(error) : "Could not save.");
+    onSaved(saved);
+    setEditing(false);
+    setChanged(true);
+  }
+
+  return (
+    <Card title="Your link">
+      <CopyLink url={publicLink(business.slug)} />
+      {changed && <Alert tone="success">Link changed. Share the new link with your customers.</Alert>}
+      {!canChange && !changed && (
+        <p className="text-base text-gray-700">You have already changed your link once. To change it again, contact support.</p>
+      )}
+      {canChange && !editing && (
+        <Button variant="secondary" onClick={() => setEditing(true)}>
+          Change link
+        </Button>
+      )}
+      {canChange && editing && (
+        <form onSubmit={onSubmit} noValidate>
+          <Alert tone="warning">
+            <strong>You can change your link only once.</strong> Your old link will stop working right away. Customers
+            who have it (in WhatsApp messages or on QR posters) will not reach your page.
+          </Alert>
+          {formError && <Alert tone="error">{formError}</Alert>}
+          <SlugField value={slug} onChange={setSlug} status={status} error={error} />
+          <div className="flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={cancel}>
+              Cancel
+            </Button>
+            <Button type="submit" className="flex-[2]" disabled={busy}>
+              {busy ? "Saving…" : "Change link"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}

@@ -1,0 +1,181 @@
+import { useEffect, useState } from "react";
+import { publicLink, type BusinessType, type Plan } from "../lib/business";
+import { supabase } from "../lib/supabase";
+import { cleanSlugInput, slugSchema } from "../lib/validation";
+import { Button, TextField } from "./ui";
+
+const TYPES: { value: BusinessType; title: string; line: string; examples: string }[] = [
+  { value: "shop", title: "Shop", line: "Dukaan se saaman bechte ho", examples: "Kirana, dairy, bakery, sweets, water jar" },
+  {
+    value: "service",
+    title: "Service",
+    line: "Customer ke ghar jaakar service ya repair",
+    examples: "AC, RO, inverter, pest control, appliance repair",
+  },
+  {
+    value: "both",
+    title: "Both",
+    line: "Saaman bhi bechte ho aur service bhi",
+    examples: "RO shop with service, AC shop with repair",
+  },
+];
+
+export function TypePicker({ value, onChange }: { value: BusinessType | null; onChange: (type: BusinessType) => void }) {
+  return (
+    <fieldset className="mb-5">
+      <legend className="sr-only">Business type</legend>
+      <div className="space-y-3">
+        {TYPES.map((t) => {
+          const selected = value === t.value;
+          return (
+            <label
+              key={t.value}
+              className={`flex cursor-pointer items-start gap-4 rounded-2xl border-2 p-4 has-focus-visible:ring-4 has-focus-visible:ring-accent/30 ${
+                selected ? "border-accent bg-accent-soft" : "border-gray-200"
+              }`}
+            >
+              <input
+                type="radio"
+                name="business-type"
+                value={t.value}
+                checked={selected}
+                onChange={() => onChange(t.value)}
+                className="sr-only"
+              />
+              <span className="flex-1">
+                <span className="block text-xl font-bold">{t.title}</span>
+                <span className="mt-1 block text-base text-gray-800">{t.line}</span>
+                <span className="mt-1 block text-sm text-gray-600">e.g. {t.examples}</span>
+              </span>
+              <span
+                aria-hidden="true"
+                className={`mt-1 h-6 w-6 shrink-0 rounded-full border-2 ${selected ? "border-[7px] border-accent" : "border-gray-300"}`}
+              />
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+export const SLUG_TAKEN = "This link is already taken. Try adding your area or city name.";
+
+type SlugStatus =
+  | { state: "empty" | "current" | "checking" | "available" | "taken" | "error" }
+  | { state: "invalid"; message: string };
+
+// Checks the rules right away and, after a short pause in typing, whether the link is free.
+export function useSlugCheck(slug: string, currentSlug?: string): SlugStatus {
+  const parsed = slugSchema.safeParse(slug);
+  const shouldCheck = parsed.success && slug !== currentSlug;
+  const [result, setResult] = useState<{ slug: string; state: "available" | "taken" | "error" } | null>(null);
+
+  useEffect(() => {
+    if (!shouldCheck) return;
+    let ignore = false;
+    const timer = setTimeout(async () => {
+      const { data, error } = await supabase.from("public_businesses").select("id").eq("slug", slug).maybeSingle();
+      if (!ignore) setResult({ slug, state: error ? "error" : data ? "taken" : "available" });
+    }, 400);
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
+  }, [slug, shouldCheck]);
+
+  if (slug === "") return { state: "empty" };
+  if (!parsed.success) return { state: "invalid", message: parsed.error.issues[0].message };
+  if (slug === currentSlug) return { state: "current" };
+  if (result?.slug !== slug) return { state: "checking" };
+  return { state: result.state };
+}
+
+const STATUS_TEXT: Partial<Record<SlugStatus["state"], { text: string; className: string }>> = {
+  checking: { text: "Checking…", className: "text-gray-600" },
+  available: { text: "✓ Available", className: "font-semibold text-accent" },
+  current: { text: "This is your current link", className: "text-gray-600" },
+  error: { text: "Could not check right now. You can still continue.", className: "text-gray-600" },
+};
+
+type SlugFieldProps = {
+  value: string;
+  onChange: (slug: string) => void;
+  status: SlugStatus;
+  error?: string;
+  note?: string;
+};
+
+export function SlugField({ value, onChange, status, error, note }: SlugFieldProps) {
+  const shown = STATUS_TEXT[status.state];
+  const statusError = status.state === "invalid" ? status.message : status.state === "taken" ? SLUG_TAKEN : undefined;
+  return (
+    <TextField
+      label="Your link (Aapka link)"
+      value={value}
+      onChange={(e) => onChange(cleanSlugInput(e.target.value))}
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
+      maxLength={50}
+      error={error || statusError}
+      hint={
+        <>
+          <span className="block break-all">{publicLink(value || "your-link")}</span>
+          <span aria-live="polite" className={`block ${shown?.className ?? ""}`}>
+            {shown?.text}
+          </span>
+          {note && <span className="block">{note}</span>}
+        </>
+      }
+    />
+  );
+}
+
+export function CopyLink({ url }: { url: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setState("copied");
+      setTimeout(() => setState("idle"), 2000);
+    } catch {
+      setState("failed"); // clipboard blocked: the link is still on screen
+    }
+  }
+
+  return (
+    <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="mb-3 text-lg font-semibold break-all">{url}</p>
+      <Button variant="secondary" onClick={copy}>
+        {state === "copied" ? "Copied ✓" : "Copy link"}
+      </Button>
+      {state === "failed" && <p className="mt-2 text-sm text-gray-700">Could not copy. Press and hold the link to copy it.</p>}
+    </div>
+  );
+}
+
+const PLAN_NAMES: Record<Plan, string> = { free: "Free", lite: "Lite", pro: "Pro" };
+
+function formatDate(iso: string) {
+  return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(iso));
+}
+
+export function PlanInfo({ plan, expiresAt }: { plan: Plan; expiresAt: string | null }) {
+  const expired = plan !== "free" && expiresAt !== null && new Date(expiresAt).getTime() < Date.now();
+  let detail: string;
+  if (plan === "free") detail = "No expiry.";
+  else if (!expiresAt) detail = "No expiry date.";
+  else if (expired) detail = `Expired on ${formatDate(expiresAt)}. Free plan limits apply until you renew. Your data is safe.`;
+  else detail = `Valid till ${formatDate(expiresAt)}.`;
+
+  return (
+    <div>
+      <p className="text-xl font-bold">
+        {PLAN_NAMES[plan]} plan{expired ? " (expired)" : ""}
+      </p>
+      <p className="mt-1 text-base text-gray-700">{detail}</p>
+    </div>
+  );
+}

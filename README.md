@@ -4,7 +4,7 @@
 
 A SaaS for local businesses in India, with two modes.
 
-**Status:** planning only. No features are built yet.
+**Status:** early development. Signup, login, onboarding, settings and the dashboard shell are built. The other sections are placeholders.
 
 ## Modes
 

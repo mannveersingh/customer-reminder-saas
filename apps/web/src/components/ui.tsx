@@ -1,0 +1,140 @@
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { APP_NAME } from "../config";
+import { logout } from "../lib/auth";
+
+type Variant = "primary" | "secondary";
+
+const VARIANTS: Record<Variant, string> = {
+  primary: "bg-accent text-white hover:bg-accent-dark",
+  secondary: "border border-gray-300 bg-white text-gray-900 hover:bg-gray-50",
+};
+
+export function buttonClass(variant: Variant = "primary", extra = "") {
+  return `flex min-h-12 w-full items-center justify-center rounded-xl px-5 text-center text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 ${VARIANTS[variant]} ${extra}`;
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant };
+
+export function Button({ variant = "primary", className = "", type = "button", ...props }: ButtonProps) {
+  return <button type={type} className={buttonClass(variant, className)} {...props} />;
+}
+
+// Page frame for screens outside the dashboard (login, signup, onboarding).
+export function Screen({ children, showLogout = false }: { children: ReactNode; showLogout?: boolean }) {
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6">
+      <div className="mb-6 flex min-h-11 items-center justify-between">
+        <p className="text-lg font-bold text-accent">{APP_NAME}</p>
+        {showLogout && (
+          <button type="button" onClick={logout} className="h-11 rounded-xl px-3 text-base font-medium text-gray-700">
+            Logout
+          </button>
+        )}
+      </div>
+      {children}
+    </main>
+  );
+}
+
+// Page title with an optional Hinglish helper line under it.
+export function Heading({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-2xl font-bold">{title}</h1>
+      {hint && <p className="mt-1 text-base text-gray-600">{hint}</p>}
+    </div>
+  );
+}
+
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  prefix?: string;
+};
+
+export function TextField({ label, hint, error, prefix, ...input }: FieldProps) {
+  const id = useId();
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  const border = error
+    ? "border-red-600 focus-within:ring-red-200"
+    : "border-gray-300 focus-within:border-accent focus-within:ring-accent/20";
+  return (
+    <div className="mb-5">
+      <label htmlFor={id} className="mb-1 block text-base font-medium">
+        {label}
+      </label>
+      <div className={`flex h-12 overflow-hidden rounded-xl border bg-white focus-within:ring-4 ${border}`}>
+        {prefix && (
+          <span className="flex items-center border-r border-gray-300 bg-gray-50 px-3 text-lg text-gray-600">
+            {prefix}
+          </span>
+        )}
+        <input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          className="w-full min-w-0 bg-transparent px-4 text-lg outline-none"
+          {...input}
+        />
+      </div>
+      {hint && (
+        <div id={`${id}-hint`} className="mt-1 text-sm text-gray-600">
+          {hint}
+        </div>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-sm font-medium text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const TONES = {
+  error: "border-red-200 bg-red-50 text-red-800",
+  warning: "border-amber-300 bg-amber-50 text-amber-900",
+  info: "border-gray-200 bg-gray-50 text-gray-800",
+  success: "border-accent/30 bg-accent-soft text-accent-dark",
+};
+
+export function Alert({ tone = "info", children }: { tone?: keyof typeof TONES; children: ReactNode }) {
+  return (
+    <div role={tone === "error" ? "alert" : "status"} className={`mb-5 rounded-xl border p-4 text-base ${TONES[tone]}`}>
+      {children}
+    </div>
+  );
+}
+
+// A titled block on a settings-style page.
+export function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mb-6 rounded-2xl border border-gray-200 p-4">
+      <h2 className="mb-3 text-lg font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function Loading() {
+  return (
+    <p role="status" className="p-10 text-center text-lg text-gray-600">
+      Loading…
+    </p>
+  );
+}
+
+export function LoadError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Screen>
+      <Alert tone="error">Could not load your business. Please check your internet and try again.</Alert>
+      <div className="space-y-3">
+        <Button onClick={onRetry}>Try again</Button>
+        <Button variant="secondary" onClick={logout}>
+          Logout
+        </Button>
+      </div>
+    </Screen>
+  );
+}

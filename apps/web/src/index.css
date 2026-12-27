@@ -1,1 +1,9 @@
 @import "tailwindcss";
+
+/* The one accent colour for the whole app. Change it here only.
+   Plain hex so buttons still show on old Android browsers without oklch() support. */
+@theme {
+  --color-accent: #15803d;
+  --color-accent-dark: #166534;
+  --color-accent-soft: #f0fdf4;
+}

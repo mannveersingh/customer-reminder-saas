@@ -1,12 +1,12 @@
 import { useParams } from "react-router-dom";
-import Page from "./Page";
+import { Heading, Screen } from "../components/ui";
 
 export default function PublicShop() {
   const { slug } = useParams();
   return (
-    <Page title="Shop">
-      <p className="text-gray-700">Shop page for: {slug}</p>
-      <p className="text-gray-700">Coming soon.</p>
-    </Page>
+    <Screen>
+      <Heading title="Shop" hint={`Shop page for: ${slug}`} />
+      <p className="text-lg text-gray-700">Coming soon.</p>
+    </Screen>
   );
 }
