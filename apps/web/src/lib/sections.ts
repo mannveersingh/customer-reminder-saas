@@ -19,7 +19,7 @@ export const SECTIONS = {
   orders: { path: "/dashboard/orders", label: "Orders", hint: "Customers ke orders yahan aayenge.", types: SHOP },
   payments: { path: "/dashboard/payments", label: "Payments", hint: "Udhaar aur payment ka hisaab.", types: ALL },
   settings: { path: "/dashboard/settings", label: "Settings", hint: "Apne business ki details badlo.", types: ALL },
-  plans: { path: "/dashboard/plans", label: "Plans", hint: "Apna plan dekho.", types: ALL },
+  plans: { path: "/dashboard/plans", label: "Plans", hint: "Apna plan dekho, upgrade ya renew karo.", types: ALL },
 } satisfies Record<string, Section>;
 
 export type SectionId = keyof typeof SECTIONS;

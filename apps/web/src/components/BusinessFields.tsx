@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { publicLink, type BusinessType, type Plan } from "../lib/business";
+import { PLAN_NAMES } from "../lib/plans";
 import { supabase } from "../lib/supabase";
 import { cleanSlugInput, slugSchema } from "../lib/validation";
 import { Button, TextField } from "./ui";
@@ -132,7 +133,8 @@ export function SlugField({ value, onChange, status, error, note }: SlugFieldPro
   );
 }
 
-export function CopyLink({ url }: { url: string }) {
+// what: the thing being copied, e.g. "link" or "UPI ID".
+export function CopyLink({ url, what = "link" }: { url: string; what?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
@@ -149,14 +151,12 @@ export function CopyLink({ url }: { url: string }) {
     <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
       <p className="mb-3 text-lg font-semibold break-all">{url}</p>
       <Button variant="secondary" onClick={copy}>
-        {state === "copied" ? "Copied ✓" : "Copy link"}
+        {state === "copied" ? "Copied ✓" : `Copy ${what}`}
       </Button>
-      {state === "failed" && <p className="mt-2 text-sm text-gray-700">Could not copy. Press and hold the link to copy it.</p>}
+      {state === "failed" && <p className="mt-2 text-sm text-gray-700">Could not copy. Press and hold the {what} to copy it.</p>}
     </div>
   );
 }
-
-const PLAN_NAMES: Record<Plan, string> = { free: "Free", lite: "Lite", pro: "Pro" };
 
 function formatDate(iso: string) {
   return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(iso));

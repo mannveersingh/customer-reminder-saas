@@ -16,6 +16,11 @@ const METHODS = [
   { value: "other", label: "Other" },
 ] as const;
 
+const BACK_TO: Record<string, string | undefined> = {
+  payments: "/dashboard/payments",
+  udhaar: "/dashboard/payments?tab=udhaar",
+};
+
 // /dashboard/payments/new, optionally ?customer=<id>
 export default function PaymentFormPage() {
   const { business } = useCurrentBusiness();
@@ -25,10 +30,12 @@ export default function PaymentFormPage() {
     customerId ? getCustomer(business.id, customerId) : Promise.resolve(null),
   );
   if (preset.loading && !preset.data) return <Loading />;
-  return <PaymentForm initialCustomer={preset.data ?? null} />;
+  // ?back=payments or ?back=udhaar: return to the Payments page afterwards.
+  const back = BACK_TO[params.get("back") ?? ""];
+  return <PaymentForm initialCustomer={preset.data ?? null} back={back} />;
 }
 
-function PaymentForm({ initialCustomer }: { initialCustomer: Customer | null }) {
+function PaymentForm({ initialCustomer, back }: { initialCustomer: Customer | null; back?: string }) {
   const { business } = useCurrentBusiness();
   const navigate = useNavigate();
   const today = todayIST();
@@ -59,7 +66,7 @@ function PaymentForm({ initialCustomer }: { initialCustomer: Customer | null }) 
     const { error } = await supabase.from("payments").insert({ business_id: business.id, ...parsed.data });
     setBusy(false);
     if (error) return setFormError(dbErrorMessage(error));
-    navigate(`/dashboard/customers/${parsed.data.customer_id}`);
+    navigate(back ?? `/dashboard/customers/${parsed.data.customer_id}`);
   }
 
   return (

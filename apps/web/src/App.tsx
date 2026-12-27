@@ -2,10 +2,10 @@ import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Loading } from "./components/ui";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { BusinessProvider } from "./lib/business";
+import Admin from "./pages/Admin";
 import Bill from "./pages/Bill";
 import Amc from "./pages/dashboard/Amc";
 import AssetFormPage from "./pages/dashboard/AssetForm";
-import ComingSoon from "./pages/dashboard/ComingSoon";
 import CustomerDetail from "./pages/dashboard/CustomerDetail";
 import CustomerFormPage from "./pages/dashboard/CustomerForm";
 import CustomerImport from "./pages/dashboard/CustomerImport";
@@ -19,6 +19,7 @@ import More from "./pages/dashboard/More";
 import OrderDetail from "./pages/dashboard/OrderDetail";
 import Orders from "./pages/dashboard/Orders";
 import PaymentFormPage from "./pages/dashboard/PaymentForm";
+import Payments from "./pages/dashboard/Payments";
 import Plans from "./pages/dashboard/Plans";
 import ProductFormPage from "./pages/dashboard/ProductForm";
 import Products from "./pages/dashboard/Products";
@@ -60,6 +61,7 @@ export default function App() {
         <Route element={<RequireAuth />}>
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/bill/:id" element={<Bill />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<Today />} />
             <Route path="customers" element={<Customers />} />
@@ -80,10 +82,7 @@ export default function App() {
             <Route path="amc" element={<Amc />} />
             <Route path="orders" element={<Orders />} />
             <Route path="orders/:id" element={<OrderDetail />} />
-            <Route
-              path="payments"
-              element={<ComingSoon id="payments" action={{ to: "/dashboard/payments/new", label: "Record payment" }} />}
-            />
+            <Route path="payments" element={<Payments />} />
             <Route path="payments/new" element={<PaymentFormPage />} />
             <Route path="settings" element={<Settings />} />
             <Route path="plans" element={<Plans />} />

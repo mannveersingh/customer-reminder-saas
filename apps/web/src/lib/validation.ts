@@ -229,6 +229,12 @@ export const jobSchema = z.object({
   note: optionalText(500, "Note is too long (max 500 letters)"),
 });
 
+// UPI apps show it as "UTR", "UPI Ref No." or "Transaction ID": usually 12 digits.
+export const utrSchema = z
+  .string()
+  .transform((v) => v.replace(/\s+/g, "").toUpperCase())
+  .pipe(z.string().regex(/^[A-Z0-9]{6,35}$/, "Enter the UTR / reference number from your UPI app (usually 12 digits)"));
+
 export const cancelReasonSchema = z
   .string()
   .trim()

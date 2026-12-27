@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { AdminLink } from "../../components/AdminLink";
 import { CopyLink, PlanInfo, SLUG_TAKEN, SlugField, TypePicker, useSlugCheck } from "../../components/BusinessFields";
 import { Alert, Button, Card, Heading, TextField } from "../../components/ui";
-import { hasShop, publicLink, updateBusiness, useCurrentBusiness, type Business } from "../../lib/business";
+import { hasShop, publicLink, updateBusiness, useBusiness, useCurrentBusiness, type Business } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
 import { SECTIONS, sectionsFor } from "../../lib/sections";
 import { businessDetailsSchema, fieldErrors, slugSchema, type FieldErrors } from "../../lib/validation";
@@ -11,6 +12,7 @@ type Props = { business: Business; onSaved: (business: Business) => void };
 
 export default function Settings() {
   const { business, setBusiness } = useCurrentBusiness();
+  const { userId } = useBusiness();
   return (
     <>
       <Heading title="Settings" hint={SECTIONS.settings.hint} />
@@ -23,6 +25,7 @@ export default function Settings() {
           See plans
         </Link>
       </Card>
+      <AdminLink userId={userId} />
     </>
   );
 }

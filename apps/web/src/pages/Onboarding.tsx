@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { AdminLink } from "../components/AdminLink";
 import { CopyLink, SLUG_TAKEN, SlugField, TypePicker, useSlugCheck } from "../components/BusinessFields";
 import { Alert, Button, buttonClass, Heading, Loading, LoadError, Screen, TextField } from "../components/ui";
 import { BUSINESS_COLUMNS, hasShop, publicLink, useBusiness, type Business, type BusinessType } from "../lib/business";
@@ -25,6 +26,8 @@ export default function Onboarding() {
 
   return (
     <Screen showLogout>
+      {/* An admin may have no business of their own. */}
+      <AdminLink userId={userId} className="mb-6" />
       <StepLabel step={step} />
       {step === 1 || !type ? (
         <>

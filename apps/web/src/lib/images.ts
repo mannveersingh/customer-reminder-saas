@@ -62,6 +62,17 @@ export async function shrinkPhoto(
 
 export type PreparedPhoto = { main: Blob; thumb: Blob; ext: "webp" | "jpg" };
 
+// A payment screenshot: larger than a product photo so the text stays readable. No thumbnail.
+export async function prepareScreenshot(file: File): Promise<PreparedPhoto> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    const main = await shrinkPhoto(bitmap, 1600, 300_000);
+    return { main, thumb: main, ext: main.type === "image/webp" ? "webp" : "jpg" };
+  } finally {
+    bitmap.close();
+  }
+}
+
 // A 1200px photo (about 150 KB) for the product, and a 480px copy (about 40 KB) for lists.
 export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });

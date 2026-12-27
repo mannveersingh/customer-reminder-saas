@@ -1,8 +1,10 @@
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
-import { Loading, LoadError } from "../../components/ui";
+import { Alert, buttonClass, Loading, LoadError } from "../../components/ui";
 import { APP_NAME } from "../../config";
 import { logout } from "../../lib/auth";
 import { useBusiness } from "../../lib/business";
+import { dayOf, formatDay } from "../../lib/dates";
+import { PLAN_NAMES, planExpired } from "../../lib/plans";
 import { BOTTOM_NAV_COUNT, sectionForPath, sectionsFor } from "../../lib/sections";
 
 function tabClass(active: boolean) {
@@ -59,6 +61,19 @@ export default function DashboardLayout() {
           </button>
         </header>
         <main className="mx-auto max-w-2xl px-4 pt-6 pb-28 md:pb-10">
+          {planExpired(business) && (
+            <Alert tone="warning">
+              <strong className="block">Plan expire ho gaya, Free limits lagu hain, data safe hai.</strong>
+              <span className="block text-sm">
+                Your {PLAN_NAMES[business.plan]} plan ended on {formatDay(dayOf(business.plan_expires_at!))}.
+              </span>
+              {pathname !== "/dashboard/plans" && (
+                <Link to="/dashboard/plans" className={buttonClass("primary", "mt-3", "sm")}>
+                  Renew plan
+                </Link>
+              )}
+            </Alert>
+          )}
           <Outlet />
         </main>
       </div>

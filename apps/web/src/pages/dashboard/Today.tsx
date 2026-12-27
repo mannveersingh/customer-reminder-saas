@@ -101,7 +101,7 @@ export default function Today() {
             {stats && <Tile label="Jobs today" value={String(stats.jobsToday)} to="/dashboard/jobs" />}
             {stats && <Tile label="Services due this week" value={String(stats.servicesDue)} to="/dashboard/dues" />}
             {stats && <Tile label="AMC ending soon" value={String(stats.amcEnding)} to="/dashboard/amc" alert={stats.amcEnding > 0} />}
-            <Tile label="Pending payments" value={formatPaise(page.data.pendingPaise)} />
+            <Tile label="Pending payments" value={formatPaise(page.data.pendingPaise)} to="/dashboard/payments?tab=udhaar" />
           </div>
 
           <div className={`mb-8 grid gap-2 ${service ? "grid-cols-2" : "grid-cols-3"}`}>
