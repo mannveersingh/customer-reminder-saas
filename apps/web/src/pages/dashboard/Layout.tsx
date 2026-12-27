@@ -1,9 +1,9 @@
-import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { Loading, LoadError } from "../../components/ui";
 import { APP_NAME } from "../../config";
 import { logout } from "../../lib/auth";
 import { useBusiness } from "../../lib/business";
-import { BOTTOM_NAV_COUNT, SECTIONS, sectionsFor } from "../../lib/sections";
+import { BOTTOM_NAV_COUNT, sectionForPath, sectionsFor } from "../../lib/sections";
 
 function tabClass(active: boolean) {
   return `flex h-16 items-center justify-center border-t-2 px-0.5 text-xs font-semibold min-[360px]:text-[13px] ${
@@ -19,14 +19,13 @@ export default function DashboardLayout() {
   if (status === "error") return <LoadError onRetry={reload} />;
   if (!business) return <Navigate to="/onboarding" replace />;
 
-  const path = pathname.replace(/\/+$/, "");
-  const sections = sectionsFor(business.type);
+  const current = sectionForPath(pathname.replace(/\/+$/, ""));
   // A section this business type doesn't use (e.g. Products for a service business): go to Today.
-  const isSection = Object.values(SECTIONS).some((s) => s.path === path);
-  if (isSection && !sections.some((s) => s.path === path)) return <Navigate to="/dashboard" replace />;
+  if (current && !current.types.includes(business.type)) return <Navigate to="/dashboard" replace />;
 
+  const sections = sectionsFor(business.type);
   const bottom = sections.slice(0, BOTTOM_NAV_COUNT);
-  const moreActive = !bottom.some((s) => s.path === path);
+  const moreActive = !current || !bottom.includes(current);
 
   return (
     <div className="md:flex">
@@ -34,16 +33,16 @@ export default function DashboardLayout() {
         <p className="px-6 py-4 text-lg font-bold text-accent">{APP_NAME}</p>
         <nav className="flex flex-col gap-1 px-3">
           {sections.map((s) => (
-            <NavLink
+            <Link
               key={s.path}
               to={s.path}
-              end
-              className={({ isActive }) =>
-                `rounded-xl px-4 py-3 text-lg font-medium ${isActive ? "bg-accent-soft text-accent-dark" : "text-gray-700 hover:bg-gray-50"}`
-              }
+              aria-current={s === current ? "page" : undefined}
+              className={`rounded-xl px-4 py-3 text-lg font-medium ${
+                s === current ? "bg-accent-soft text-accent-dark" : "text-gray-700 hover:bg-gray-50"
+              }`}
             >
               {s.label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
       </aside>
@@ -66,9 +65,9 @@ export default function DashboardLayout() {
 
       <nav className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         {bottom.map((s) => (
-          <NavLink key={s.path} to={s.path} end className={({ isActive }) => tabClass(isActive)}>
+          <Link key={s.path} to={s.path} aria-current={s === current ? "page" : undefined} className={tabClass(s === current)}>
             {s.label}
-          </NavLink>
+          </Link>
         ))}
         <Link to="/dashboard/more" aria-current={moreActive ? "page" : undefined} className={tabClass(moreActive)}>
           More

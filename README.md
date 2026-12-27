@@ -4,7 +4,7 @@
 
 A SaaS for local businesses in India, with two modes.
 
-**Status:** early development. Signup, login, onboarding, settings and the dashboard shell are built. The other sections are placeholders.
+**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, recording payments, and the Today page. Products, orders, jobs and plans are placeholders.
 
 ## Modes
 

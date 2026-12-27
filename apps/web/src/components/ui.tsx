@@ -1,22 +1,32 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import {
+  useId,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from "react";
 import { APP_NAME } from "../config";
 import { logout } from "../lib/auth";
 
 type Variant = "primary" | "secondary";
+type Size = "md" | "sm";
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-accent text-white hover:bg-accent-dark",
   secondary: "border border-gray-300 bg-white text-gray-900 hover:bg-gray-50",
 };
 
-export function buttonClass(variant: Variant = "primary", extra = "") {
-  return `flex min-h-12 w-full items-center justify-center rounded-xl px-5 text-center text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 ${VARIANTS[variant]} ${extra}`;
+// "sm" keeps the same tap height but fits three buttons side by side on a small phone.
+const SIZES: Record<Size, string> = { md: "px-5 text-lg", sm: "px-2 text-base" };
+
+export function buttonClass(variant: Variant = "primary", extra = "", size: Size = "md") {
+  return `flex min-h-12 w-full items-center justify-center rounded-xl text-center font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 ${SIZES[size]} ${VARIANTS[variant]} ${extra}`;
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant };
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size };
 
-export function Button({ variant = "primary", className = "", type = "button", ...props }: ButtonProps) {
-  return <button type={type} className={buttonClass(variant, className)} {...props} />;
+export function Button({ variant = "primary", size = "md", className = "", type = "button", ...props }: ButtonProps) {
+  return <button type={type} className={buttonClass(variant, className, size)} {...props} />;
 }
 
 // Page frame for screens outside the dashboard (login, signup, onboarding).
@@ -92,6 +102,51 @@ export function TextField({ label, hint, error, prefix, ...input }: FieldProps) 
   );
 }
 
+type AreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; hint?: string; error?: string };
+
+export function TextArea({ label, hint, error, ...area }: AreaProps) {
+  const id = useId();
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  return (
+    <div className="mb-5">
+      <label htmlFor={id} className="mb-1 block text-base font-medium">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy || undefined}
+        className={`block w-full rounded-xl border bg-white px-4 py-3 text-lg outline-none focus:ring-4 ${
+          error ? "border-red-600 focus:ring-red-200" : "border-gray-300 focus:border-accent focus:ring-accent/20"
+        }`}
+        {...area}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-gray-600">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-sm font-medium text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const BADGES = {
+  gray: "bg-gray-100 text-gray-800",
+  green: "bg-accent-soft text-accent-dark",
+  red: "bg-red-50 text-red-800",
+  amber: "bg-amber-50 text-amber-900",
+};
+
+export function Badge({ tone = "gray", children }: { tone?: keyof typeof BADGES; children: ReactNode }) {
+  return <span className={`inline-block rounded-full px-3 py-1 text-sm font-semibold ${BADGES[tone]}`}>{children}</span>;
+}
+
 const TONES = {
   error: "border-red-200 bg-red-50 text-red-800",
   warning: "border-amber-300 bg-amber-50 text-amber-900",
@@ -122,6 +177,18 @@ export function Loading() {
     <p role="status" className="p-10 text-center text-lg text-gray-600">
       Loading…
     </p>
+  );
+}
+
+// For a part of a page that failed to load.
+export function PageError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <>
+      <Alert tone="error">{message}</Alert>
+      <Button variant="secondary" onClick={onRetry}>
+        Try again
+      </Button>
+    </>
   );
 }
 

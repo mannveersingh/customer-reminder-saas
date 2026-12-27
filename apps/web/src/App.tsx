@@ -3,8 +3,15 @@ import { Loading } from "./components/ui";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { BusinessProvider } from "./lib/business";
 import ComingSoon from "./pages/dashboard/ComingSoon";
+import CustomerDetail from "./pages/dashboard/CustomerDetail";
+import CustomerFormPage from "./pages/dashboard/CustomerForm";
+import CustomerImport from "./pages/dashboard/CustomerImport";
+import Customers from "./pages/dashboard/Customers";
+import DueFormPage from "./pages/dashboard/DueForm";
+import Dues from "./pages/dashboard/Dues";
 import DashboardLayout from "./pages/dashboard/Layout";
 import More from "./pages/dashboard/More";
+import PaymentFormPage from "./pages/dashboard/PaymentForm";
 import Plans from "./pages/dashboard/Plans";
 import Settings from "./pages/dashboard/Settings";
 import Today from "./pages/dashboard/Today";
@@ -45,11 +52,21 @@ export default function App() {
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<Today />} />
-            <Route path="customers" element={<ComingSoon id="customers" />} />
+            <Route path="customers" element={<Customers />} />
+            <Route path="customers/new" element={<CustomerFormPage />} />
+            <Route path="customers/import" element={<CustomerImport />} />
+            <Route path="customers/:id" element={<CustomerDetail />} />
+            <Route path="customers/:id/edit" element={<CustomerFormPage />} />
+            <Route path="dues" element={<Dues />} />
+            <Route path="dues/new" element={<DueFormPage />} />
             <Route path="products" element={<ComingSoon id="products" />} />
             <Route path="jobs" element={<ComingSoon id="jobs" />} />
             <Route path="orders" element={<ComingSoon id="orders" />} />
-            <Route path="payments" element={<ComingSoon id="payments" />} />
+            <Route
+              path="payments"
+              element={<ComingSoon id="payments" action={{ to: "/dashboard/payments/new", label: "Record payment" }} />}
+            />
+            <Route path="payments/new" element={<PaymentFormPage />} />
             <Route path="settings" element={<Settings />} />
             <Route path="plans" element={<Plans />} />
             <Route path="more" element={<More />} />

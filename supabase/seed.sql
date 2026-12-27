@@ -1,5 +1,5 @@
 -- DEMO DATA FOR LOCAL TESTING ONLY. Never run this on your live database.
--- Run after migrations/0001_init.sql. Safe to run more than once.
+-- Run after all files in migrations/. Safe to run more than once.
 -- The demo users have no password, so nobody can log in as them.
 
 begin;
@@ -90,20 +90,22 @@ values
    'AC servicing', current_date + 2, 60000)
 on conflict do nothing;
 
-insert into public.due_items (id, business_id, customer_id, kind, title, due_date, source_id)
+-- Titles are written to fit the WhatsApp messages, e.g. "Aapke {AC} ka AMC ...".
+insert into public.due_items
+  (id, business_id, customer_id, kind, title, due_date, source_id, amount_paise)
 values
   ('a3000000-0000-4000-8000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
    'a0000000-0000-4000-8000-000000000001', 'reorder', 'Atta 5 kg', current_date + 20,
-   'a2000000-0000-4000-8000-000000000001'),
+   'a2000000-0000-4000-8000-000000000001', null),
   ('a3000000-0000-4000-8000-000000000002', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-   'a0000000-0000-4000-8000-000000000001', 'payment', 'Udhaar Rs 378', current_date,
-   'a2000000-0000-4000-8000-000000000001'),
+   'a0000000-0000-4000-8000-000000000001', 'payment', 'Udhaar', current_date,
+   'a2000000-0000-4000-8000-000000000001', 37800),
   ('b3000000-0000-4000-8000-000000000001', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-   'b0000000-0000-4000-8000-000000000001', 'amc', 'AC AMC expiry', current_date + 15,
-   'b1000000-0000-4000-8000-000000000001'),
+   'b0000000-0000-4000-8000-000000000001', 'amc', 'AC', current_date + 15,
+   'b1000000-0000-4000-8000-000000000001', null),
   ('b3000000-0000-4000-8000-000000000002', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-   'b0000000-0000-4000-8000-000000000002', 'service', 'RO filter change', current_date + 5,
-   'b1000000-0000-4000-8000-000000000002')
+   'b0000000-0000-4000-8000-000000000002', 'service', 'RO', current_date + 5,
+   'b1000000-0000-4000-8000-000000000002', null)
 on conflict do nothing;
 
 insert into public.payments (id, business_id, customer_id, amount_paise, method, note)

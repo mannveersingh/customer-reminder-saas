@@ -31,3 +31,12 @@ export const BOTTOM_NAV_COUNT = 4;
 export function sectionsFor(type: BusinessType): Section[] {
   return Object.values(SECTIONS).filter((s) => s.types.includes(type));
 }
+
+// The menu section a page belongs to, e.g. /dashboard/customers/123 -> Customers.
+// The dues pages open from Today, so they belong to Today.
+export function sectionForPath(path: string): Section | undefined {
+  if (path === "/dashboard" || path.startsWith("/dashboard/dues")) return SECTIONS.today;
+  return Object.values(SECTIONS).find(
+    (s) => s.path !== "/dashboard" && (path === s.path || path.startsWith(`${s.path}/`)),
+  );
+}

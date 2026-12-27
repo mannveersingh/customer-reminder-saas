@@ -1,0 +1,216 @@
+import { Link, useParams } from "react-router-dom";
+import { DueCard } from "../../components/DueCard";
+import { Alert, Badge, buttonClass, Card, Heading, Loading, PageError } from "../../components/ui";
+import { hasService, hasShop, useCurrentBusiness } from "../../lib/business";
+import { getCustomer, type CustomerSummary } from "../../lib/customers";
+import { dayOf, formatDay, formatTime, todayIST } from "../../lib/dates";
+import { applyDueChange, openDues } from "../../lib/dues";
+import { formatPaise } from "../../lib/money";
+import { supabase } from "../../lib/supabase";
+import { must, useLoad } from "../../lib/useLoad";
+import { formatPhone } from "../../lib/validation";
+
+type Event = { key: string; sortAt: number; when: string; title: string; detail?: string };
+
+const ORDER_STATUS: Record<string, string> = { new: "New", confirmed: "Confirmed", delivered: "Delivered", cancelled: "Cancelled" };
+const JOB_STATUS: Record<string, string> = { pending: "Pending", done: "Done", cancelled: "Cancelled" };
+const METHODS: Record<string, string> = { cash: "Cash", upi: "UPI", other: "Other" };
+const HISTORY_SIZE = 30;
+
+// Payments and jobs have a date without a time. When it was saved on that same day, use the
+// save time; otherwise (e.g. a payment written down later) place it at midday of that date.
+function placeDay(day: string, savedAt: string) {
+  if (dayOf(savedAt) === day) return { sortAt: Date.parse(savedAt), when: formatTime(savedAt) };
+  return { sortAt: Date.parse(`${day}T12:00:00+05:30`), when: formatDay(day) };
+}
+
+async function loadCustomerPage(businessId: string, id: string) {
+  const [customer, summary, dues, orders, jobs, payments, sent] = await Promise.all([
+    getCustomer(businessId, id),
+    supabase
+      .from("customer_summary")
+      .select("orders_count, jobs_count, billed_paise, paid_paise, balance_paise")
+      .eq("business_id", businessId)
+      .eq("customer_id", id)
+      .maybeSingle()
+      .then(must),
+    openDues(businessId, { customerId: id }),
+    supabase
+      .from("orders")
+      .select("id, created_at, total_paise, status")
+      .eq("business_id", businessId)
+      .eq("customer_id", id)
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_SIZE)
+      .then(must),
+    supabase
+      .from("jobs")
+      .select("id, created_at, scheduled_on, title, amount_paise, status")
+      .eq("business_id", businessId)
+      .eq("customer_id", id)
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_SIZE)
+      .then(must),
+    supabase
+      .from("payments")
+      .select("id, paid_on, amount_paise, method, note, created_at")
+      .eq("business_id", businessId)
+      .eq("customer_id", id)
+      .order("paid_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_SIZE)
+      .then(must),
+    supabase
+      .from("due_items")
+      .select("id, title, sent_at")
+      .eq("business_id", businessId)
+      .eq("customer_id", id)
+      .not("sent_at", "is", null)
+      .order("sent_at", { ascending: false })
+      .limit(HISTORY_SIZE)
+      .then(must),
+  ]);
+  if (!customer) return null;
+
+  const events: Event[] = [
+    { key: "added", sortAt: Date.parse(customer.created_at), when: formatTime(customer.created_at), title: "Customer added" },
+    ...(orders as { id: string; created_at: string; total_paise: number; status: string }[]).map((o) => ({
+      key: `o${o.id}`,
+      sortAt: Date.parse(o.created_at),
+      when: formatTime(o.created_at),
+      title: `Order ${formatPaise(o.total_paise)}`,
+      detail: ORDER_STATUS[o.status],
+    })),
+    ...(jobs as { id: string; created_at: string; scheduled_on: string | null; title: string; amount_paise: number; status: string }[]).map(
+      (j) => ({
+        key: `j${j.id}`,
+        ...placeDay(j.scheduled_on ?? dayOf(j.created_at), j.created_at),
+        title: `Job: ${j.title}`,
+        detail: `${formatPaise(j.amount_paise)} · ${JOB_STATUS[j.status]}`,
+      }),
+    ),
+    ...(payments as { id: string; paid_on: string; amount_paise: number; method: string; note: string | null; created_at: string }[]).map((p) => ({
+      key: `p${p.id}`,
+      ...placeDay(p.paid_on, p.created_at),
+      title: `Payment received ${formatPaise(p.amount_paise)}`,
+      detail: [METHODS[p.method], p.note].filter(Boolean).join(" · "),
+    })),
+    ...(sent as { id: string; title: string; sent_at: string }[]).map((d) => ({
+      key: `r${d.id}`,
+      sortAt: Date.parse(d.sent_at),
+      when: formatTime(d.sent_at),
+      title: `WhatsApp reminder sent: ${d.title}`,
+    })),
+  ];
+  events.sort((a, b) => b.sortAt - a.sortAt);
+
+  return { customer, summary: summary as CustomerSummary | null, dues, history: events.slice(0, 50) };
+}
+
+export default function CustomerDetail() {
+  const { id = "" } = useParams();
+  const { business } = useCurrentBusiness();
+  const today = todayIST();
+  const page = useLoad(`customer-page:${business.id}:${id}`, () => loadCustomerPage(business.id, id));
+
+  if (page.loading && !page.data) return <Loading />;
+  if (page.error) return <PageError message={page.error} onRetry={page.reload} />;
+  if (!page.data) {
+    return (
+      <>
+        <Heading title="Customer not found" hint="Ye customer nahi mila." />
+        <Link to="/dashboard/customers" className="font-medium text-accent underline">
+          Back to customers
+        </Link>
+      </>
+    );
+  }
+
+  const { customer, summary, dues, history } = page.data;
+  const balance = summary?.balance_paise ?? 0;
+
+  return (
+    <>
+      <Link to="/dashboard/customers" className="mb-3 inline-block py-2 text-base font-medium text-accent">
+        ‹ Customers
+      </Link>
+      <h1 className="text-2xl font-bold break-words">{customer.name}</h1>
+      <p className="mt-1 mb-2 text-lg">
+        <a href={`tel:+91${customer.phone}`} className="text-gray-800 underline">
+          {formatPhone(customer.phone)}
+        </a>
+      </p>
+      {customer.opt_out_reminders && (
+        <div className="mb-2">
+          <Badge>Opted out</Badge>
+        </div>
+      )}
+      {customer.address && <p className="text-base whitespace-pre-line text-gray-700">{customer.address}</p>}
+      {customer.notes && <p className="mt-1 text-base whitespace-pre-line text-gray-600">Note: {customer.notes}</p>}
+
+      <dl className="mt-5 mb-2 grid grid-cols-2 gap-3">
+        {hasShop(business.type) && <Stat label="Orders" value={String(summary?.orders_count ?? 0)} />}
+        {hasService(business.type) && <Stat label="Jobs" value={String(summary?.jobs_count ?? 0)} />}
+        <Stat label="Total paid" value={formatPaise(summary?.paid_paise ?? 0)} />
+        <Stat
+          label={balance < 0 ? "Advance" : "Udhaar (baaki)"}
+          value={formatPaise(Math.abs(balance))}
+          alert={balance > 0}
+        />
+      </dl>
+      <p className="mb-5 text-sm text-gray-600">Udhaar = delivered orders + done jobs − payments received.</p>
+
+      <div className="mb-3 grid grid-cols-2 gap-3">
+        <Link to={`/dashboard/dues/new?customer=${customer.id}`} className={buttonClass("primary", "", "sm")}>
+          + Add due
+        </Link>
+        <Link to={`/dashboard/payments/new?customer=${customer.id}`} className={buttonClass("secondary", "", "sm")}>
+          Record payment
+        </Link>
+      </div>
+      <Link to={`/dashboard/customers/${customer.id}/edit`} className={buttonClass("secondary", "mb-8", "sm")}>
+        Edit customer
+      </Link>
+
+      <h2 className="mb-1 text-lg font-bold">Upcoming dues</h2>
+      <p className="mb-3 text-sm text-gray-600">Aane wale reminders.</p>
+      {dues.length === 0 ? (
+        <Alert>No dues for this customer.</Alert>
+      ) : (
+        <ul className="mb-8 space-y-3">
+          {dues.map((d) => (
+            <DueCard
+              key={d.id}
+              due={d}
+              business={business}
+              today={today}
+              showCustomer={false}
+              onChange={(saved) => page.setData({ ...page.data!, dues: applyDueChange(dues, saved) })}
+            />
+          ))}
+        </ul>
+      )}
+
+      <Card title="History">
+        <ol className="space-y-4">
+          {history.map((e) => (
+            <li key={e.key} className="border-l-4 border-gray-200 pl-3">
+              <p className="text-sm text-gray-600">{e.when}</p>
+              <p className="text-base font-medium">{e.title}</p>
+              {e.detail && <p className="text-sm text-gray-700">{e.detail}</p>}
+            </li>
+          ))}
+        </ol>
+      </Card>
+    </>
+  );
+}
+
+function Stat({ label, value, alert = false }: { label: string; value: string; alert?: boolean }) {
+  return (
+    <div className="rounded-xl border border-gray-200 p-3">
+      <dt className="text-sm text-gray-600">{label}</dt>
+      <dd className={`text-xl font-bold ${alert ? "text-red-700" : ""}`}>{value}</dd>
+    </div>
+  );
+}

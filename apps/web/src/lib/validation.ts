@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isValidDay, todayIST } from "./dates";
+import { parseRupees } from "./money";
 
 // Our CSP blocks eval(). Without this, Zod probes for it and the browser logs a CSP violation.
 z.config({ jitless: true });
@@ -50,6 +52,11 @@ export const mobileSchema = z
   .transform(normalizeMobile)
   .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number starting with 6, 7, 8 or 9"));
 
+// "9876543210" -> "98765 43210"
+export function formatPhone(phone: string): string {
+  return phone.length === 10 ? `${phone.slice(0, 5)} ${phone.slice(5)}` : phone;
+}
+
 export const slugSchema = z
   .string()
   .min(3, "Link must be at least 3 characters")
@@ -96,6 +103,70 @@ export const businessDetailsSchema = z.object({
 });
 
 export const newBusinessSchema = businessDetailsSchema.extend({ slug: slugSchema });
+
+// Empty text means "nothing" (null in the database).
+function optionalText(max: number, message: string) {
+  return z
+    .string()
+    .trim()
+    .max(max, message)
+    .transform((v) => (v === "" ? null : v));
+}
+
+const customerName = z.string().trim().min(1, "Enter the customer's name").max(100, "Name is too long");
+const customerAddress = optionalText(500, "Address is too long (max 500 letters)");
+
+export const customerSchema = z.object({
+  name: customerName,
+  phone: mobileSchema,
+  address: customerAddress,
+  notes: optionalText(1000, "Notes are too long (max 1000 letters)"),
+  opt_out_reminders: z.boolean(),
+});
+
+// One row of a CSV import.
+export const importRowSchema = z.object({ name: customerName, phone: mobileSchema, address: customerAddress });
+
+const amountMessage = "Enter an amount, like 250 or 250.50";
+
+export const amountSchema = z.string().transform((value, ctx) => {
+  const paise = parseRupees(value);
+  if (!paise) {
+    ctx.addIssue({ code: "custom", message: amountMessage });
+    return z.NEVER;
+  }
+  return paise;
+});
+
+const optionalAmountSchema = z.string().transform((value, ctx) => {
+  if (value.trim() === "") return null;
+  const paise = parseRupees(value);
+  if (!paise) {
+    ctx.addIssue({ code: "custom", message: amountMessage });
+    return z.NEVER;
+  }
+  return paise;
+});
+
+const daySchema = z.string().refine(isValidDay, "Choose a date");
+
+export const dueSchema = z.object({
+  customer_id: z.string().min(1, "Choose a customer"),
+  kind: z.enum(["reorder", "service", "amc", "payment", "custom"], "Choose a type"),
+  title: z.string().trim().min(1, "Write what this is for").max(200, "Too long (max 200 letters)"),
+  due_date: daySchema,
+  amount_paise: optionalAmountSchema, // used for payment dues only
+});
+
+export const paymentSchema = z
+  .object({
+    customer_id: z.string().min(1, "Choose a customer"),
+    amount_paise: amountSchema,
+    method: z.enum(["cash", "upi", "other"], "Choose how they paid"),
+    paid_on: daySchema,
+    note: optionalText(500, "Note is too long (max 500 letters)"),
+  })
+  .refine((p) => p.paid_on <= todayIST(), { path: ["paid_on"], message: "The date can't be in the future" });
 
 export type FieldErrors = Record<string, string>;
 

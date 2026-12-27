@@ -25,6 +25,19 @@ export function hasShop(type: BusinessType) {
   return type === "shop" || type === "both";
 }
 
+export function hasService(type: BusinessType) {
+  return type === "service" || type === "both";
+}
+
+// Same numbers as enforce_plan_limit() in 0001_init.sql. Change both together.
+// null = no limit. The database is the real check; this is for showing it early.
+export const CUSTOMER_LIMITS: Record<Plan, number | null> = { free: 50, lite: 500, pro: null };
+
+// An expired paid plan gets free limits (data is never deleted).
+export function effectivePlan(b: Pick<Business, "plan" | "plan_expires_at">): Plan {
+  return b.plan_expires_at && new Date(b.plan_expires_at).getTime() < Date.now() ? "free" : b.plan;
+}
+
 export function publicLink(slug: string) {
   return `${window.location.origin}/s/${slug}`;
 }
