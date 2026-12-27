@@ -1,0 +1,11 @@
+name = "customer-reminder-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# Non-secret setting. Local dev overrides it from .dev.vars.
+# Set this to your real Pages URL(s) before deploying.
+[vars]
+ALLOWED_ORIGINS = "http://localhost:5173"
+
+# Secrets (set with `npx wrangler secret put NAME`, never put them here):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TURNSTILE_SECRET_KEY

@@ -1,0 +1,5 @@
+# Copy to .dev.vars (git-ignored) and fill in.
+SUPABASE_URL=your-supabase-project-url
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+TURNSTILE_SECRET_KEY=your-turnstile-secret-key
+ALLOWED_ORIGINS=http://localhost:5173
