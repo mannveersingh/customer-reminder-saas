@@ -1,0 +1,122 @@
+# Supabase database
+
+| File | What it does |
+| --- | --- |
+| `migrations/0001_init.sql` | Tables, Row Level Security (RLS), grants, plan limits, audit log |
+| `seed.sql` | Demo data for testing only |
+
+## 1. Run the SQL in the Supabase dashboard
+
+1. Open your project at https://supabase.com/dashboard, then **SQL Editor > New query**.
+2. Paste all of `migrations/0001_init.sql` and click **Run**. Expected: "Success. No rows returned". The file runs in one transaction, so an error leaves nothing half-created. Run it only once.
+3. **On a test project only:** open another new query, paste all of `seed.sql` and click **Run**. It adds two demo businesses, `demo-kirana` (owner A, shop) and `demo-cooling` (owner B, service). The demo users have no password, so nobody can log in as them.
+
+## 2. Make yourself admin
+
+Create your user first (app signup, or **Authentication > Users > Add user**). Then run this line with your email:
+
+```sql
+insert into public.profiles (id, role) select id, 'admin' from auth.users where email = 'you@example.com' on conflict (id) do update set role = 'admin' returning id, role;
+```
+
+One row back means it worked. No rows means no user has that email.
+
+An admin can read all businesses and plan payments, and makes changes like this:
+
+```js
+// Change a plan (p_expires_at: null means it never expires)
+await supabase.rpc("admin_set_business_plan", {
+  p_business_id: businessId,
+  p_plan: "lite",
+  p_expires_at: "2027-12-31T23:59:59+05:30",
+});
+
+// Verify or reject a plan payment (this does not change the plan by itself)
+await supabase.from("plan_payments").update({ status: "verified" }).eq("id", paymentId);
+```
+
+Both are recorded in `audit_log`.
+
+## 3. RLS tests
+
+Run `seed.sql` first. Run each block **on its own** in the SQL editor. Each block is rolled back or fails, so nothing is saved.
+
+In the blocks, `set local role` and `request.jwt.claims` make the query run as that user.
+
+### Test 1: owner A cannot read owner B's customers
+
+```sql
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}';
+select
+  count(*) filter (where business_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') as own_customers,
+  count(*) filter (where business_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') as owner_b_customers
+from public.customers;
+rollback;
+```
+
+**Pass:** `own_customers = 3`, `owner_b_customers = 0`.
+
+### Test 2: anon cannot read orders
+
+```sql
+begin;
+set local role anon;
+select count(*) from public.orders;
+rollback;
+```
+
+**Pass:** error `permission denied for table orders`.
+
+### Test 3: anon can read public_products
+
+```sql
+begin;
+set local role anon;
+select name, price_paise, unit from public.public_products order by sort_order;
+rollback;
+```
+
+**Pass:** 3 rows: Atta 5 kg, Milk 1 litre, Water jar 20 L. The unavailable pickle is hidden.
+
+### Test 4: owner cannot change their own plan
+
+```sql
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}';
+update public.businesses set plan = 'pro' where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+rollback;
+```
+
+**Pass:** error `permission denied for table businesses`.
+
+### Test 5: the 51st customer on the free plan fails
+
+```sql
+begin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}';
+-- Fill demo-kirana up to exactly 50 customers. This part works.
+insert into public.customers (business_id, name, phone)
+select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Test ' || g, (7000000000 + g)::text
+from generate_series(1, 50 - (select count(*) from public.customers
+                              where business_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')) as g;
+-- Customer number 51. This must fail.
+insert into public.customers (business_id, name, phone)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Customer 51', '7999999999');
+rollback;
+```
+
+**Pass:** error `Plan limit reached: the free plan allows 50 customers. Upgrade your plan to add more.`
+
+## How access works
+
+- **Grants and RLS both apply.** New Supabase projects do not grant table access automatically, so the migration grants each role exactly what it needs.
+- **Plan fields are protected by column grants.** Logged-in users have no insert or update privilege on `businesses.plan` or `plan_expires_at`, so Postgres rejects the request before RLS runs. Send only editable columns when you update a business: `name`, `slug`, `type`, `whatsapp_number`, `upi_id`, `city`, `is_open`.
+- **Admins change plans through `admin_set_business_plan()`**, which checks the admin role itself.
+- **Owners can only submit plan payments as `pending`.** They cannot edit or delete them.
+- **`anon` reads only `public_businesses` and `public_products`.** Public orders go through the Worker using `service_role`.
+- **Plan limits are database triggers**, so they also apply to the Worker.
+- **Expected Security Advisor warnings:** "Security Definer View" on both public views (they expose selected columns without opening the tables), and security definer functions callable by logged-in users: `current_business_ids()` and `is_admin()` (the RLS policies need them) and `admin_set_business_plan()` (it checks the admin role itself).
