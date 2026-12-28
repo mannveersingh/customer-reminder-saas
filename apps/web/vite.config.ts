@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
-import { defineConfig, type Plugin } from "vite";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 // With file extension: Vite reads this outside the app build (its future native config loader needs it).
@@ -23,8 +24,49 @@ function htmlMeta(): Plugin {
   };
 }
 
+function originOf(url: string | undefined) {
+  try {
+    const u = new URL(url ?? "");
+    return u.protocol === "https:" || u.protocol === "http:" ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+// Fills %SUPABASE_ORIGIN% and %API_ORIGIN% in the built _headers (public/_headers, read by
+// Cloudflare Pages) with the origins of VITE_SUPABASE_URL and VITE_API_URL. The CSP then
+// allows exactly this app's Supabase project and order API, nothing else on those domains.
+function securityHeaders(): Plugin {
+  let outDir = "";
+  let env: Record<string, string> = {};
+  return {
+    name: "security-headers",
+    apply: "build",
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+      env = loadEnv(config.mode, config.envDir === false ? config.root : config.envDir, "VITE_");
+    },
+    writeBundle() {
+      const file = path.join(outDir, "_headers");
+      if (!existsSync(file)) return;
+      const supabase = originOf(env.VITE_SUPABASE_URL);
+      const api = originOf(env.VITE_API_URL);
+      if (!supabase || !api) {
+        const problem = "VITE_SUPABASE_URL or VITE_API_URL is missing or not a URL";
+        // On Cloudflare Pages (CF_PAGES=1) a site without them can't log in or take orders: stop the deploy.
+        if (process.env.CF_PAGES) this.error(`${problem}. Set both in Pages > Settings > Variables and Secrets.`);
+        this.warn(`${problem}: the CSP in _headers falls back to any *.supabase.co and no order API.`);
+      }
+      const headers = readFileSync(file, "utf8")
+        .replaceAll("%SUPABASE_ORIGIN%", supabase ?? "https://*.supabase.co")
+        .replaceAll(" %API_ORIGIN%", api ? ` ${api}` : "");
+      writeFileSync(file, headers);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [htmlMeta(), react(), tailwindcss()],
+  plugins: [htmlMeta(), securityHeaders(), react(), tailwindcss()],
   build: {
     rolldownOptions: {
       output: {

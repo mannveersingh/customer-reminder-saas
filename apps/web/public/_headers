@@ -1,6 +1,14 @@
+# Security headers for every page, served by Cloudflare Pages.
+# The build fills in the two origins in the CSP from VITE_SUPABASE_URL and VITE_API_URL (see
+# vite.config.ts). So the browser may load from and talk to only this site, this app's Supabase
+# project, its order API Worker and Cloudflare Turnstile.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co https://*.workers.dev; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: %SUPABASE_ORIGIN%; connect-src 'self' %SUPABASE_ORIGIN% %API_ORIGIN%; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Vite puts a content hash in these file names, so phones may keep them for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

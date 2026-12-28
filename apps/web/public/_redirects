@@ -1,0 +1,20 @@
+# The app's own pages (react-router): serve index.html and let the app show the page.
+#
+# Cloudflare Pages already does this for unknown paths while the site has no 404.html, which
+# is how mistyped links reach the app's 404 page. These rules keep the real pages working even
+# if a 404.html is ever added. The usual "/* /index.html 200" can't be used: Pages rejects it
+# as an infinite loop. Files such as /assets/*, /favicon.svg and /robots.txt aren't listed, so
+# they are served as they are.
+/dashboard        /  200
+/admin            /  200
+/onboarding       /  200
+/login            /  200
+/signup           /  200
+/forgot-password  /  200
+/reset-password   /  200
+/privacy          /  200
+/terms            /  200
+# Wildcards last (Pages checks exact paths faster).
+/dashboard/*      /  200
+/s/*              /  200
+/bill/*           /  200

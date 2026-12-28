@@ -20,8 +20,7 @@ All services below have free tiers. Never paste real keys into git, chat, or cod
 ### Cloudflare
 1. Sign up at https://dash.cloudflare.com.
 2. **Workers & Pages**: used for the API (Worker) and the web app (Pages).
-3. **Turnstile**: add a widget for your Pages domain. The **site key** is public and goes in `VITE_TURNSTILE_SITE_KEY`. The **secret key** goes in the Supabase CAPTCHA setting above and in the Worker secret `TURNSTILE_SECRET_KEY` (for public orders later).
-4. Create an **API token** (template "Edit Cloudflare Workers") and note your **Account ID**. These are for GitHub Actions deploy.
+3. **Turnstile** (bot check) and the **API token** for GitHub Actions: see [section 4](#4-deploy).
 
 Supabase checks CAPTCHA for the whole project. With `VITE_TURNSTILE_SITE_KEY` empty, local signup and login work only while CAPTCHA protection is off. After you turn it on, either put the real site key in `apps/web/.env.local` and add `localhost` to the widget's hostnames, or use a second free Supabase project for development.
 
@@ -41,7 +40,9 @@ Repo: https://github.com/mannveersingh/customer-reminder-saas
 | `SUPABASE_URL` | `apps/api/.dev.vars`, Worker secret | No | Same project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Never in frontend or git |
 | `TURNSTILE_SECRET_KEY` | `apps/api/.dev.vars`, Worker secret, Supabase CAPTCHA setting | **Yes** | Never in frontend or git. Locally the test secret `1x0000000000000000000000000000000AA` |
-| `ALLOWED_ORIGINS` | `apps/api/.dev.vars`, `wrangler.toml` `[vars]` | No | Comma-separated, e.g. `http://localhost:5173,https://your-pages-url` |
+| `ALLOWED_ORIGINS` | `apps/api/.dev.vars`, Worker secret | No | Comma-separated, e.g. `https://your-project.pages.dev`. Empty = the API accepts no browser origin |
+| `CLOUDFLARE_API_TOKEN` | GitHub environment `production` secret | **Yes** | For the deploy workflow only |
+| `CLOUDFLARE_ACCOUNT_ID` | GitHub environment `production` secret | No | For the deploy workflow only |
 
 Templates: `apps/web/.env.example` and `apps/api/.dev.vars.example`. Copy them and fill in:
 
@@ -84,16 +85,121 @@ With the test site key, login and signup also send a test token. That's fine whi
 - Before launch: set `CONTACT_EMAIL` in `apps/web/src/config.ts` (now `support@example.com`), replace the placeholder `apps/web/public/favicon.svg`, and have a lawyer read `pages/Privacy.tsx` and `pages/Terms.tsx`.
 - Once the domain is final, add `og:image` (a 1200×630 PNG) and `og:url` to `apps/web/index.html` for nicer WhatsApp previews.
 
-## 4. Deploy overview
+## 4. Deploy
 
-- **Web**: connect the GitHub repo to Cloudflare Pages. Root directory `apps/web`, build command `npm run build`, output `dist`. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TURNSTILE_SITE_KEY`, `VITE_API_URL` (the Worker's `https://…workers.dev` URL), `VITE_PLATFORM_UPI_ID` and `VITE_DEMO_WHATSAPP_NUMBER` as Pages variables. A production build without the Turnstile key turns the login and signup forms off. Security headers come from `apps/web/public/_headers`. Then add the Pages URL to Supabase **URL Configuration** and turn on **CAPTCHA protection**.
-- **API**: a GitHub Actions workflow will run `wrangler deploy` for `apps/api` (not added yet). Set Worker secrets with:
-  ```bash
-  cd apps/api
-  npx wrangler secret put SUPABASE_URL
-  npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-  npx wrangler secret put TURNSTILE_SECRET_KEY
-  ```
-  Then set `ALLOWED_ORIGINS` in `apps/api/wrangler.toml` to your Pages URL.
-- **GitHub secrets** (for the deploy workflow): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
-- **Database**: run each file in `supabase/migrations/` in the Supabase SQL editor, in order.
+How it works once set up:
+
+- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: `npm ci`, typecheck, tests, and the builds of the web app and the Worker. It needs no secrets.
+- **Deploy API** (`.github/workflows/deploy-api.yml`) runs on every push to `main`: it checks the API again, then runs `wrangler deploy` for `apps/api`. Only one deploy runs at a time; a newer push waits.
+- **Cloudflare Pages** builds and publishes the web app from `main` by itself (Git integration).
+
+Do 4.1 to 4.6 once, in this order. Each step needs your accounts, so you do it by hand.
+
+### 4.1 Cloudflare API token and GitHub environment
+1. Cloudflare, [Account API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens): **Create Token**, template **Edit Cloudflare Workers**. Under **Account Resources** include only your account; under **Zone Resources** choose **All zones from an account** and your account. Create it and copy the token (it is shown only once).
+2. Your **Account ID** is on the **Workers & Pages** overview page (right side, "Account details").
+3. GitHub repo, **Settings > Environments > New environment**, name `production`:
+   - **Deployment branches and tags**: **Selected branches and tags**, add `main`.
+   - Optional: **Required reviewers**, add yourself to approve each deploy.
+   - **Environment secrets**: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+   Environments are free for public repositories (this one is public). A private repository needs GitHub Pro or Team for them.
+4. Push `main`. In the repo's **Actions** tab, **CI** and **Deploy API** should both turn green. The end of the deploy log shows the Worker URL, `https://customer-reminder-api.<your-subdomain>.workers.dev`. Open `/health` on it: it answers `{"ok":true}`.
+   If wrangler says the account has no workers.dev subdomain yet, open **Workers & Pages** in the dashboard once to choose one, then **Re-run jobs**.
+
+### 4.2 Cloudflare Pages (web app)
+1. **Workers & Pages > Create application**, choose **Pages**, then **Import an existing Git repository** (connect GitHub when asked) and pick this repository.
+2. Build settings:
+
+   | Setting | Value |
+   | --- | --- |
+   | Project name | e.g. `customer-reminder`: the site is then `https://customer-reminder.pages.dev` (Cloudflare adds a suffix if the name is taken) |
+   | Production branch | `main` |
+   | Framework preset | None |
+   | Build command | `npm run build -w apps/web` |
+   | Build output directory | `apps/web/dist` |
+   | Root directory | leave empty (the repo root, so npm installs all workspaces from the root `package-lock.json`) |
+
+   The Node.js version comes from `.nvmrc` (24), the same as CI.
+3. **Environment variables** (Production). All of these end up in the browser, so they are public values:
+
+   | Name | Value |
+   | --- | --- |
+   | `VITE_SUPABASE_URL` | Supabase project URL |
+   | `VITE_SUPABASE_ANON_KEY` | the publishable (or legacy anon) key |
+   | `VITE_TURNSTILE_SITE_KEY` | the site key from 4.3 (add it after creating the widget) |
+   | `VITE_API_URL` | the Worker URL from 4.1, without a trailing slash |
+   | `VITE_PLATFORM_UPI_ID` | optional: UPI ID for plan payments |
+   | `VITE_DEMO_WHATSAPP_NUMBER` | optional: number for the landing page's WhatsApp demo button |
+
+   Never add `SUPABASE_SERVICE_ROLE_KEY` or `TURNSTILE_SECRET_KEY` to Pages. The build stops with an error if `VITE_SUPABASE_URL` or `VITE_API_URL` is missing, because the security headers are made from them.
+4. **Save and Deploy**. After changing a variable, start a new build: **Deployments**, the latest deployment's **...** menu, **Retry deployment**.
+5. Optional, to save builds (500 a month on the free plan): **Settings > Build > Build watch paths**, include `apps/web/*`, `package.json`, `package-lock.json` and `.nvmrc`. Under **Branch control**, set preview branches to **None** if you don't want a preview site for every branch (Dependabot makes new branches every week).
+
+What the build adds by itself:
+
+- `apps/web/public/_redirects`: the app's pages (for example `/dashboard/customers` or `/s/your-shop`) are answered with `index.html`, so opening a link or reloading works. Other unknown paths also get the app, which shows its 404 page.
+- `apps/web/public/_headers`: a Content Security Policy that lets the browser load from and talk to only this site, your Supabase project, your Worker and Cloudflare Turnstile. The exact Supabase and Worker addresses are filled in from `VITE_SUPABASE_URL` and `VITE_API_URL` at build time. It also sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone and location, and frame protection (`X-Frame-Options: DENY` and `frame-ancestors 'none'`). Files in `/assets/` have a content hash in their names, so phones may cache them for a year.
+
+### 4.3 Turnstile widget
+1. Cloudflare, **Turnstile**, **Add widget**.
+2. Widget name: e.g. `customer-reminder`. Hostname: `<project>.pages.dev` (this also covers preview sites, which are sub-domains of it).
+3. Widget mode **Managed**, pre-clearance **No**. Create it.
+4. **Site key** (public): Pages variable `VITE_TURNSTILE_SITE_KEY`, then retry the Pages deployment.
+5. **Secret key**: the Worker secret `TURNSTILE_SECRET_KEY` (4.4), and Supabase [CAPTCHA protection](https://supabase.com/dashboard/project/_/auth/protection) (turn it on, provider Turnstile, paste the secret).
+
+### 4.4 Worker secrets
+Run these from `apps/api` on your computer, after `npx wrangler login` (opens the browser once):
+
+```bash
+cd apps/api
+npx wrangler secret put SUPABASE_URL
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+npx wrangler secret put TURNSTILE_SECRET_KEY
+npx wrangler secret put ALLOWED_ORIGINS
+```
+
+Each command asks for the value. Paste it at the prompt, never on the command line (it would stay in your shell history).
+
+- `SUPABASE_URL`: the project URL. `SUPABASE_SERVICE_ROLE_KEY`: the `sb_secret_...` key. `TURNSTILE_SECRET_KEY`: from 4.3.
+- `ALLOWED_ORIGINS`: `https://<project>.pages.dev`. Separate several with commas. Until it is set, the API accepts no browser origin.
+- Secrets apply at once; no redeploy is needed. Deploys from GitHub keep them. `npx wrangler secret list` shows the names, never the values.
+
+### 4.5 Supabase Auth URLs
+In [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration):
+- **Site URL**: `https://<project>.pages.dev`
+- **Redirect URLs**: add `https://<project>.pages.dev/**`. Keep `http://localhost:5173/**` if you also develop against this project.
+
+Confirmation and password-reset emails link back to these addresses.
+
+### 4.6 Protect `main`
+GitHub repo, **Settings > Rules > Rulesets > New ruleset > New branch ruleset**:
+- Name `main`, enforcement **Active**, target branches **Include default branch**.
+- Turn on **Restrict deletions** and **Block force pushes**.
+- Turn on **Require a pull request before merging** (0 required approvals is fine while you work alone).
+- Turn on **Require status checks to pass**, then **Add checks** and pick `Typecheck, test and build` (it shows up after CI has run once). Also tick **Require branches to be up to date before merging**.
+- **Create**.
+
+After this, a direct `git push` to `main` is refused: push a branch, open a pull request, and merge it when CI is green. The merge deploys the Worker and the Pages site. Rulesets are free for public repositories; the older **Settings > Branches > Add branch protection rule** with the same options works too.
+
+### 4.7 Dependabot
+`.github/dependabot.yml` opens update pull requests every Monday morning (India time) for npm packages and for the GitHub Actions used in the workflows. Minor and patch npm updates come as one pull request, and a new release waits 7 days before it is offered. CI runs on each one: merge it when it is green. Also, in the repo **Settings** under **Code security** (called **Advanced Security** on some accounts), turn on **Dependabot alerts** and **Dependabot security updates** (free).
+
+### 4.8 Check that it's live
+1. **Actions** tab: CI green on your push, Deploy API green on `main`.
+2. `https://customer-reminder-api.<your-subdomain>.workers.dev/health` answers `{"ok":true}`.
+3. `https://<project>.pages.dev` shows the landing page. Sign up, log in, add a product, then open `/s/<your-link>` on your phone and place a test order.
+4. Headers: `curl -sI https://<project>.pages.dev/dashboard` shows `content-security-policy` with your Supabase and Worker addresses.
+
+### 4.9 Custom domain (later)
+When the brand and domain are final (say `example.in`):
+1. Add the domain to Cloudflare (free plan) and change the nameservers at your registrar.
+2. Pages project, **Custom domains > Set up a custom domain**: `app.example.in` (or the bare domain). Cloudflare adds the DNS record.
+3. Worker, **Settings > Domains & Routes > Add > Custom domain**: `api.example.in`.
+4. Pages variable `VITE_API_URL` = `https://api.example.in`, then retry the Pages deployment. The CSP follows on its own.
+5. Worker secret `ALLOWED_ORIGINS` = `https://app.example.in,https://<project>.pages.dev` (`npx wrangler secret put ALLOWED_ORIGINS`). Remove the pages.dev address once the new domain works.
+6. Supabase **Site URL** = `https://app.example.in`, and add `https://app.example.in/**` to **Redirect URLs**.
+7. Turnstile widget, **Settings > Hostname Management**: add `app.example.in`.
+8. `apps/web/index.html`: add `og:url` and `og:image`. Set `CONTACT_EMAIL` in `apps/web/src/config.ts` to an address on the domain.
+
+**Database**: run each file in `supabase/migrations/` in the Supabase SQL editor, in order (section 1). Migrations are not run by CI or the deploy.
