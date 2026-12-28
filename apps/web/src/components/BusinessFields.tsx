@@ -76,8 +76,9 @@ export function useSlugCheck(slug: string, currentSlug?: string): SlugStatus {
     if (!shouldCheck) return;
     let ignore = false;
     const timer = setTimeout(async () => {
-      const { data, error } = await supabase.from("public_businesses").select("id").eq("slug", slug).maybeSingle();
-      if (!ignore) setResult({ slug, state: error ? "error" : data ? "taken" : "available" });
+      // Also false for a link another business gave up: it stays reserved for them.
+      const { data, error } = await supabase.rpc("slug_available", { p_slug: slug });
+      if (!ignore) setResult({ slug, state: error ? "error" : data === true ? "available" : "taken" });
     }, 400);
     return () => {
       ignore = true;

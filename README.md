@@ -4,7 +4,7 @@
 
 A SaaS for local businesses in India, with two modes.
 
-**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, the Today page, shop mode (products with photos, the public order page, orders), service mode (machines, jobs, AMC renewals), payments with the udhaar list, plans (pay by UPI, admin verifies), the admin page, the public landing, Privacy Policy and Terms pages, and CI/CD (GitHub Actions for checks and the Worker deploy, Cloudflare Pages for the web app; see `docs/SETUP.md` section 4). Plan prices, the contact email and the legal text are placeholders to review before launch.
+**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, the Today page, shop mode (products with photos, the public order page, orders), service mode (machines, jobs, AMC renewals), payments with the udhaar list, plans (pay by UPI, admin verifies), the admin page, the public landing, Privacy Policy and Terms pages, CI/CD (GitHub Actions for checks and the Worker deploy, Cloudflare Pages for the web app; see `docs/SETUP.md` section 4), and a security audit with its fixes and database tests (`docs/SECURITY-AUDIT.md`). Plan prices, the contact email and the legal text are placeholders to review before launch.
 
 ## Modes
 
@@ -49,6 +49,10 @@ The full rules are in [`.kiro/steering/product.md`](.kiro/steering/product.md). 
 apps/
   web/   # React + Vite frontend
   api/   # Hono Worker API
+supabase/
+  migrations/  # SQL, run in order in the Supabase SQL editor
+  tests/       # database rule tests (PGlite)
+docs/          # SETUP.md, SECURITY-AUDIT.md
 .kiro/steering/product.md
 ```
 

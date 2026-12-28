@@ -1,6 +1,7 @@
 import type { BusinessType } from "./business";
 import { formatDay } from "./dates";
 import { formatPaise } from "./money";
+import { oneLine } from "./text";
 
 export type DueKind = "reorder" | "service" | "amc" | "payment" | "custom";
 
@@ -34,7 +35,15 @@ export type ReminderInput = {
 const STOP = "(Reminder band karne ke liye STOP likhein)";
 
 // The Hinglish WhatsApp text for a reminder. The owner sends it from their own WhatsApp.
-export function reminderMessage(r: ReminderInput): string {
+// Names and titles go in on one line, so text saved from a public order can't add lines
+// or turn the message around.
+export function reminderMessage(input: ReminderInput): string {
+  const r = {
+    ...input,
+    customerName: oneLine(input.customerName),
+    businessName: oneLine(input.businessName),
+    title: oneLine(input.title),
+  };
   const hello = `Namaste ${r.customerName} ji, ${r.businessName} se.`;
   switch (r.kind) {
     case "reorder":

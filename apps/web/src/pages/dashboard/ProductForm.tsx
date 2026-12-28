@@ -7,7 +7,7 @@ import { useCurrentBusiness } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
 import { paiseToInput } from "../../lib/money";
 import { checkPhoto, preparePhoto, type PreparedPhoto } from "../../lib/images";
-import { getProduct, photoUrl, PRODUCT_COLUMNS, removePhoto, uploadPhoto, type Product } from "../../lib/products";
+import { getProduct, photoUrl, PRODUCT_COLUMNS, removePhoto, uploadErrorMessage, uploadPhoto, type Product } from "../../lib/products";
 import { supabase } from "../../lib/supabase";
 import { useLoad } from "../../lib/useLoad";
 import { fieldErrors, productSchema, type FieldErrors } from "../../lib/validation";
@@ -107,7 +107,7 @@ function ProductForm({ product }: { product: Product | null }) {
       const uploaded = await uploadPhoto(business.id, photo.prepared);
       if (uploaded.error || !uploaded.path) {
         setBusy(false);
-        return setFormError("Could not upload the photo. Please check your internet and try again.");
+        return setFormError(uploadErrorMessage(uploaded.error));
       }
       imagePath = uploaded.path;
     }

@@ -115,7 +115,7 @@ on conflict do nothing;
 insert into public.plan_payments (id, business_id, plan, amount_paise, method, reference)
 values
   ('b5000000-0000-4000-8000-000000000001', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-   'lite', 19900, 'upi', 'DEMO-REF-001')
+   'lite', 19900, 'upi', '100000000001')
 on conflict do nothing;
 
 commit;

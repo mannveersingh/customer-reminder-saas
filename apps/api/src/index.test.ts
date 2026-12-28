@@ -16,6 +16,18 @@ describe("api", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
   });
 
+  it("allows only what the shop page uses in a preflight", async () => {
+    const res = await app.request(
+      "/public/orders",
+      { method: "OPTIONS", headers: { Origin: "http://localhost:5173", "Access-Control-Request-Method": "POST" } },
+      env,
+    );
+    expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
+    expect(res.headers.get("access-control-allow-methods")).toBe("GET,POST,OPTIONS");
+    expect(res.headers.get("access-control-allow-headers")).toBe("Content-Type");
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+  });
+
   it("does not allow an unlisted origin", async () => {
     const res = await app.request("/health", { headers: { Origin: "https://evil.example" } }, env);
     expect(res.headers.get("access-control-allow-origin")).toBeNull();

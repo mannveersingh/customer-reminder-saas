@@ -7,9 +7,9 @@ import { supabase } from "../lib/supabase";
 import { fieldErrors, newPasswordSchema, type FieldErrors } from "../lib/validation";
 
 // The reset email links here. Supabase reads the link and logs the user in,
-// then the user picks a new password.
+// then the user picks a new password. Opened any other way, it only explains.
 export default function ResetPassword() {
-  const { session, loading } = useAuth();
+  const { session, loading, recovery } = useAuth();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +35,18 @@ export default function ResetPassword() {
         <p className="mb-8 text-lg">This password reset link is not valid any more. Please ask for a new one.</p>
         <Link to="/forgot-password" className={buttonClass()}>
           Send a new link
+        </Link>
+      </Screen>
+    );
+  }
+
+  if (!recovery) {
+    return (
+      <Screen>
+        <Heading title="Change your password" hint="Email wale link se hi naya password banta hai." />
+        <p className="mb-8 text-lg">For your safety, a new password can be set only from the link in a password reset email.</p>
+        <Link to="/forgot-password" className={buttonClass()}>
+          Email me a reset link
         </Link>
       </Screen>
     );

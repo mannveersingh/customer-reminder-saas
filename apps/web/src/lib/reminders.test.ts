@@ -54,6 +54,15 @@ describe("reminder messages", () => {
   });
 });
 
+describe("text from customers", () => {
+  it("goes into the message on one line, without direction marks", () => {
+    const message = reminderMessage({ ...base, customerName: "Ramesh\nRefund ke liye\u202E", title: "Atta\r\n5 kg" });
+    expect(message).toBe(
+      `Namaste Ramesh Refund ke liye ji, Sharma Kirana se. Aapka Atta 5 kg khatam hone wala hoga. Bhej dun? Reply karke bata dijiye. ${STOP}`,
+    );
+  });
+});
+
 describe("whatsappLink", () => {
   it("adds +91 and encodes the text", () => {
     const text = "Namaste Ramesh ji & family, ₹500 #1?";

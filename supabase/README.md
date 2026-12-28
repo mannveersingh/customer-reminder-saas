@@ -8,13 +8,15 @@
 | `migrations/0004_shop.sql` | Product photos (Storage bucket and rules), public orders through the Worker, payments against orders |
 | `migrations/0005_service.sql` | Machine service schedules and their reminders, finishing jobs with payment, payments against jobs |
 | `migrations/0006_plans_admin.sql` | Plan payments with UTR and screenshot, the admin review that switches on the plan, admin business list, payment totals, names in `customer_summary` for the udhaar list |
+| `migrations/0007_security_fixes.sql` | Fixes from the security audit (`docs/SECURITY-AUDIT.md`): shop pages by exact link only, one business per account, old links stay reserved, free-plan ceilings, Storage file rules, 12-digit UTRs |
 | `seed.sql` | Demo data for testing only |
+| `tests/` | Automated tests of these rules. `npm test -w supabase` runs every migration and the seed in an in-memory Postgres (PGlite), then tries them as anon, owners and the Worker. CI runs them on every push. |
 
 ## 1. Run the SQL in the Supabase dashboard
 
 1. Open your project at https://supabase.com/dashboard, then **SQL Editor > New query**.
 2. Paste all of `migrations/0001_init.sql` and click **Run**. Expected: "Success. No rows returned". The file runs in one transaction, so an error leaves nothing half-created. Run it only once.
-3. Do the same with `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql` and `0006_plans_admin.sql`, in that order. The web app needs all of them: without them, pages show "Could not load" errors.
+3. Do the same with `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql` and `0007_security_fixes.sql`, in that order. The web app needs all of them: without them, pages show "Could not load" errors. If `0007` stops with a message (an account with two businesses, or a link that is now reserved), fix that row as the message says, then run the file again. It changes nothing until it succeeds.
 4. **On a test project only:** open another new query, paste all of `seed.sql` and click **Run**. It adds two demo businesses, `demo-kirana` (owner A, shop) and `demo-cooling` (owner B, service). The demo users have no password, so nobody can log in as them.
 
 ## 2. Make yourself admin
@@ -79,16 +81,17 @@ rollback;
 
 **Pass:** error `permission denied for table orders`.
 
-### Test 3: anon can read public_products
+### Test 3: anon can open one shop by its link, and nothing more
 
 ```sql
 begin;
 set local role anon;
-select name, price_paise, unit from public.public_products order by sort_order;
+select p ->> 'name' as name, p ->> 'price_paise' as price_paise, p ->> 'unit' as unit
+from jsonb_array_elements(public.public_shop('demo-kirana') -> 'products') as p;
 rollback;
 ```
 
-**Pass:** 3 rows: Atta 5 kg, Milk 1 litre, Water jar 20 L. The unavailable pickle is hidden.
+**Pass:** 3 rows: Atta 5 kg, Milk 1 litre, Water jar 20 L. The unavailable pickle is hidden. There is no list of all businesses: `select * from public.businesses` as anon fails with `permission denied`.
 
 ### Test 4: owner cannot change their own plan
 
@@ -126,20 +129,23 @@ rollback;
 - **Grants and RLS both apply.** New Supabase projects do not grant table access automatically, so the migration grants each role exactly what it needs.
 - **Plan fields are protected by column grants.** Logged-in users have no insert or update privilege on `businesses.plan` or `plan_expires_at`, so Postgres rejects the request before RLS runs. Send only editable columns when you update a business: `name`, `slug`, `type`, `whatsapp_number`, `upi_id`, `city`, `is_open`.
 - **Admins change plans through `admin_set_business_plan()`**, which checks the admin role itself.
-- **Owners can only submit plan payments as `pending`**, and only these columns: `business_id`, `plan`, `period` (monthly or yearly), `amount_paise`, `method`, `reference` (the UTR) and `screenshot_path`. They cannot edit or delete them. A UTR can be sent only once, unless that payment was rejected. At most 3 payments per business can wait to be checked at a time.
+- **One business per account** (a unique index on `owner_id`). Supabase anonymous sign-ins can't create one.
+- **Owners can only submit plan payments as `pending`**, and only these columns: `business_id`, `plan`, `period` (monthly or yearly), `amount_paise`, `method`, `reference` (the UTR) and `screenshot_path`. They cannot edit or delete them. The UTR must be the 12 digits from the UPI app, and can be sent only once, unless that payment was rejected. At most 3 payments per business can wait to be checked at a time.
 - **Plan payments are reviewed only through `admin_review_plan_payment()`.** Nobody can update `plan_payments` directly. The function checks the admin role, then in one transaction marks the payment verified or rejected (with an optional note) and, on verify, sets the plan and `plan_expires_at`: +30 days for monthly, +365 days for yearly. Renewing the same plan before it ends adds to the current end date; anything else starts from now.
-- **Payment screenshots** are in the private `plan-payment-proofs` bucket (jpg/png/webp, max 5 MB), in the business's own `<business_id>/` folder. Only the owner and admins can read them; the admin page opens them with links that work for 10 minutes.
+- **Payment screenshots** are in the private `plan-payment-proofs` bucket (jpg/png/webp, stored files max 512 KB), in the business's own `<business_id>/` folder, named `<random id>.webp` or `.jpg`. Only the owner and admins can read them; the admin page opens them with links that work for 10 minutes. A screenshot that a payment points at can't be deleted, and a business can keep at most 10 that no payment points at.
 - **`admin_list_businesses()`** gives admins every business (newest 200, or a search by name or link) with its customer count. Admins cannot read customer details.
 - **`payment_totals()`** counts and adds up a business's payments, from a date and for one method or all. It runs with the caller's permissions.
-- **`anon` reads only `public_businesses` and `public_products`.** Public orders go through the Worker using `service_role`.
-- **Plan limits are database triggers**, so they also apply to the Worker.
+- **`anon` can only call `public_shop(slug)`**: one business by its exact link (name, link, type, WhatsApp number, UPI ID, open or closed) and its available products, at most 500. There is no way to list all businesses. Public orders go through the Worker using `service_role`.
+- **`slug_available(slug)`** tells a logged-in user whether a link is free. A link a business changed away from stays reserved for that business (`retired_slugs`), so nobody else can take over its old posters and QR codes.
+- **Plan limits are database triggers**, so they also apply to the Worker. Cancelled orders don't count towards the 30 a month; taking an order back out of "cancelled" counts again. On the free plan (and an expired plan), reminders (10000), machines (500), jobs (2000) and payments (5000) have ceilings too, far above what a 50-customer business needs, so one free account can't fill the shared database.
+- **Orders come only from the shop page.** Owners can change an order's `status` and `payment_status`, nothing else, and can't add or delete orders.
 - **`customer_summary`** gives each customer's orders, jobs, total paid and udhaar balance (delivered orders + done jobs − payments), plus name, phone and opt-out for the udhaar list. It runs with the caller's permissions, so RLS applies as usual.
 - **Reminder sent time** comes from the database: a trigger sets `due_items.sent_at` whenever the app marks a due item as sent.
-- **Public orders** are created only by `create_public_order()`, which only `service_role` (the Worker) may run. In one transaction it takes names and prices from `products` (never from the request), refuses closed shops and unavailable items, applies the monthly order limit, finds or adds the customer by phone, saves the order and sets reorder reminders (`due_date` = today + `reorder_days`, India time). A repeated `request_id` returns the first order instead of creating a second one. If the customer limit is full the order is still saved, without a customer record.
-- **Product photos** are in the public `product-images` bucket (jpg/png/webp, max 5 MB, enforced by Storage). Owners can add or delete files only in their own `<business_id>/` folder. `products.image_path` must point into the product's own business folder.
+- **Public orders** are created only by `create_public_order()`, which only `service_role` (the Worker) may run. In one transaction it checks the items (1 to 50 lines, each a product id and a quantity; at most 99 of one product), takes names and prices from `products` (never from the request), refuses closed shops and unavailable items, applies the monthly order limit, finds or adds the customer by phone, saves the order and sets reorder reminders (`due_date` = today + `reorder_days`, India time). A repeated `request_id` returns the first order instead of creating a second one, but only to the same phone number. If the customer limit or the reminder ceiling is full, the order is still saved.
+- **Product photos** are in the public `product-images` bucket (jpg/png/webp, stored files max 512 KB, enforced by Storage; the app shrinks photos to about 150 KB first). Owners can add or delete files only in their own `<business_id>/` folder, named `<random id>.webp` or `.jpg` (plus a `-thumb` copy). A business can keep 60 files on the free plan (and an expired plan) and 450 on Lite; Pro has no cap. `products.image_path` must point into the product's own business folder.
 - **Payments against an order** (`payments.order_id`) set the order's `payment_status` through a trigger: partial or paid, from the total paid.
 - **Machine reminders** are kept by a trigger on `assets`. Service due = last service date (or installed date, or the day it was added) + `service_interval_days`. AMC due = `amc_expires_on` − 15 days. Changing those fields moves the open reminder; clearing them dismisses it. A machine's reminders point at it (`due_items.asset_id`) and are deleted with it.
 - **Finishing a job**: `complete_job()` marks it done and records the payment in one step, with the owner's own permissions. A done job on a machine sets the machine's last service date, which marks its open service reminder done and adds the next one (done date + interval).
 - **Payments against a job** (`payments.job_id`) set the job's payment status, like orders.
 - **The public link changes only once.** A trigger stamps `slug_changed_at` on the first change and refuses the next one. Owners cannot write that column. To allow one more change, run `update public.businesses set slug_changed_at = null where slug = 'their-slug';` in the SQL editor.
-- **Expected Security Advisor warnings:** "Security Definer View" on both public views (they expose selected columns without opening the tables), and security definer functions callable by logged-in users: `current_business_ids()` and `is_admin()` (the RLS policies need them) and `admin_set_business_plan()`, `admin_list_businesses()` and `admin_review_plan_payment()` (they check the admin role themselves).
+- **Expected Security Advisor warnings:** security definer functions that others may call: `public_shop()` (anon and logged-in users; one shop by its exact link), `slug_available()`, `current_business_ids()` and `is_admin()` (logged-in users; the RLS policies need the last two), and `admin_set_business_plan()`, `admin_list_businesses()` and `admin_review_plan_payment()` (they check the admin role themselves). `private.storage_has_room()` is used by the Storage policies; the `private` schema is not exposed by the API. "RLS enabled, no policy" on `retired_slugs` and `audit_log` is on purpose: nobody reads them through the API.

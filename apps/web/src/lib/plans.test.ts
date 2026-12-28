@@ -16,11 +16,11 @@ describe("plans", () => {
     expect(upiAmount(5)).toBe("0.05");
   });
 
-  it("cleans and checks UTR numbers", () => {
+  it("takes the 12-digit UTR only, as the database does", () => {
     expect(utrSchema.parse(" 4123 4567 8901 ")).toBe("412345678901");
-    expect(utrSchema.parse("t2412281234abc")).toBe("T2412281234ABC");
-    expect(utrSchema.safeParse("123").success).toBe(false);
-    expect(utrSchema.safeParse("4123-4567-8901").success).toBe(false);
+    for (const bad of ["123", "41234567890", "4123456789012", "4123-4567-8901", "UTR412345678901", "T2412281234AB", ""]) {
+      expect(utrSchema.safeParse(bad).success, bad).toBe(false);
+    }
   });
 
   it("knows when a paid plan has ended", () => {

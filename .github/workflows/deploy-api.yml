@@ -35,7 +35,9 @@ jobs:
           # No shared dependency cache in a job that holds deploy secrets.
           package-manager-cache: false
 
-      - run: npm ci
+      # No install scripts in the job that holds the deploy token: a bad dependency can't
+      # change the files that wrangler then runs with it. Wrangler needs none of them.
+      - run: npm ci --ignore-scripts
 
       - name: Check the API again before deploying
         run: |

@@ -4,7 +4,8 @@ import { must } from "./useLoad";
 import { uuid } from "./uuid";
 import { formatPhone } from "./validation";
 
-// What anyone can see about a shop (the public_businesses and public_products views).
+// What anyone can see about a shop: public_shop() in 0007_security_fixes.sql. It finds
+// one business by its exact link; nobody can list them all.
 export type ShopBusiness = {
   id: string;
   name: string;
@@ -16,28 +17,12 @@ export type ShopBusiness = {
 };
 export type ShopProduct = { id: string; name: string; price_paise: number; unit: string | null; image_path: string | null };
 
+// Null if no business has this link. Closed shops and service businesses come with no
+// products; the rest with their available products (at most 500), in menu order.
 export async function loadShop(slug: string) {
-  const business = must(
-    await supabase
-      .from("public_businesses")
-      .select("id, name, slug, type, whatsapp_number, upi_id, is_open")
-      .eq("slug", slug)
-      .maybeSingle(),
-  ) as ShopBusiness | null;
-  if (!business) return null;
-  // The view only lists available products of open shops.
-  const products =
-    business.type === "service"
-      ? []
-      : (must(
-          await supabase
-            .from("public_products")
-            .select("id, name, price_paise, unit, image_path")
-            .eq("business_id", business.id)
-            .order("sort_order")
-            .order("name")
-            .limit(500),
-        ) as ShopProduct[]);
+  const shop = must(await supabase.rpc("public_shop", { p_slug: slug })) as (ShopBusiness & { products: ShopProduct[] }) | null;
+  if (!shop) return null;
+  const { products, ...business } = shop;
   return { business, products };
 }
 
@@ -99,7 +84,12 @@ export function savedOrder(slug: string): PlacedOrder | null {
 }
 export function saveOrder(slug: string, placed: PlacedOrder | null) {
   write(`shop:${slug}:placed`, placed && { at: Date.now(), placed });
-  if (placed) write(`shop:${slug}:request`, null);
+  if (placed) forgetRequest(slug);
+}
+
+// The API refused the saved request id (it belongs to another order): use a new one.
+export function forgetRequest(slug: string) {
+  write(`shop:${slug}:request`, null);
 }
 
 // ---- The order API (our Cloudflare Worker) ----

@@ -10,10 +10,11 @@ All services below have free tiers. Never paste real keys into git, chat, or cod
    - **Project URL** (used as `SUPABASE_URL` / `VITE_SUPABASE_URL`)
    - **publishable** key `sb_publishable_...` or the legacy **anon** key (used as `VITE_SUPABASE_ANON_KEY`, safe for the browser)
    - **secret** key `sb_secret_...` or the legacy **service_role** key (used as `SUPABASE_SERVICE_ROLE_KEY`, **secret**, Worker only). Supabase retires the legacy keys in early 2027, so prefer the new ones.
-3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules; `0006` creates the private `plan-payment-proofs` bucket for payment screenshots.
+3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules; `0006` creates the private `plan-payment-proofs` bucket for payment screenshots; `0007` adds the fixes from the security audit (`docs/SECURITY-AUDIT.md`).
 4. Auth settings:
    - [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration): set **Site URL** to `http://localhost:5173` while developing (your Pages URL later). Add `http://localhost:5173/**` to **Redirect URLs**, and later `https://your-pages-domain/**`. Confirmation and password reset emails link back to these.
-   - [Email provider](https://supabase.com/dashboard/project/_/auth/providers?provider=Email): set **Minimum password length** to 8, so the server enforces the same rule as the app. Keep **Confirm email** on for real users. For quick local testing you can turn it off; signup then logs in straight away.
+   - [Email provider](https://supabase.com/dashboard/project/_/auth/providers?provider=Email): set **Minimum password length** to 8, so the server enforces the same rule as the app, and **Password requirements** to **Letters and digits**. Keep **Confirm email** on for real users: it also stops signup from telling strangers which emails have an account. For quick local testing you can turn it off on a test project; signup then logs in straight away.
+   - [Sign In / Providers](https://supabase.com/dashboard/project/_/auth/providers): keep **Allow anonymous sign-ins** off. The app doesn't use them (and the database refuses a business for them anyway).
    - Emails: the built-in sender only delivers to your Supabase team's email addresses, and only about 2 emails per hour. That is enough to test with your own email. Before real shopkeepers sign up, set up [custom SMTP](https://supabase.com/dashboard/project/_/auth/smtp). Resend and Brevo have free tiers.
    - [CAPTCHA protection](https://supabase.com/dashboard/project/_/auth/protection): once you have a Turnstile secret key (below), turn it on, choose Turnstile and paste the secret key. Supabase then rejects signup, login and password reset requests without a valid Turnstile token.
 
@@ -72,7 +73,10 @@ Orders go browser → Worker → Supabase, and the Worker always checks Turnstil
 - `apps/web/.env.local`: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA` and `VITE_API_URL=http://localhost:8787`
 - `apps/api/.dev.vars`: your `SUPABASE_URL`, your secret key, `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`, `ALLOWED_ORIGINS=http://localhost:5173`
 
-With the test site key, login and signup also send a test token. That's fine while CAPTCHA protection is off in Supabase. Keep test keys out of production.
+With the test site key, login and signup also send a test token. That's fine while CAPTCHA protection is off in Supabase. Keep test keys out of production: the Worker accepts the test secret only while every address in `ALLOWED_ORIGINS` is `localhost` or `127.0.0.1`. On a real site it refuses every order until the real secret is set. With the real secret, it also checks that the token was solved on one of the `ALLOWED_ORIGINS` sites and for the shop's order form.
+
+### Database tests
+`npm test -w supabase` runs every migration and `seed.sql` in an in-memory Postgres (PGlite, no install or account needed) and checks the rules as anon, owners and the Worker: other businesses' data, plan limits, order totals, links, phone numbers, UTRs and Storage. `npm test` at the root runs them too, and so does CI.
 
 ### Plan payments and admin
 1. Set `VITE_PLATFORM_UPI_ID` in `apps/web/.env.local` to the UPI ID that receives plan payments, then restart `dev:web`.
@@ -97,10 +101,11 @@ Do 4.1 to 4.6 once, in this order. Each step needs your accounts, so you do it b
 
 ### 4.1 Cloudflare API token and GitHub environment
 1. Cloudflare, [Account API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens): **Create Token**, template **Edit Cloudflare Workers**. Under **Account Resources** include only your account; under **Zone Resources** choose **All zones from an account** and your account. Create it and copy the token (it is shown only once).
+   Tighter option while the Worker runs on `workers.dev`: a **Custom token** with only **Account > Workers Scripts > Edit** for your account and no zone resources. If the deploy then fails with an authentication error, use the template.
 2. Your **Account ID** is on the **Workers & Pages** overview page (right side, "Account details").
 3. GitHub repo, **Settings > Environments > New environment**, name `production`:
    - **Deployment branches and tags**: **Selected branches and tags**, add `main`.
-   - Optional: **Required reviewers**, add yourself to approve each deploy.
+   - Recommended: **Required reviewers**, add yourself to approve each deploy. Whoever can deploy the Worker can read its Supabase secret key.
    - **Environment secrets**: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
    Environments are free for public repositories (this one is public). A private repository needs GitHub Pro or Team for them.
@@ -168,7 +173,7 @@ Each command asks for the value. Paste it at the prompt, never on the command li
 ### 4.5 Supabase Auth URLs
 In [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration):
 - **Site URL**: `https://<project>.pages.dev`
-- **Redirect URLs**: add `https://<project>.pages.dev/**`. Keep `http://localhost:5173/**` if you also develop against this project.
+- **Redirect URLs**: add `https://<project>.pages.dev/**`. Remove `http://localhost:5173/**` from the live project; develop against a second free project instead.
 
 Confirmation and password-reset emails link back to these addresses.
 

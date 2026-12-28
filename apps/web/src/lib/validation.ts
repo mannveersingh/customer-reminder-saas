@@ -1,14 +1,18 @@
 import { z } from "zod";
 import { isValidDay, todayIST } from "./dates";
 import { parseRupees } from "./money";
+import { oneLine, PERSON_NAME } from "./text";
 
 // Our CSP blocks eval(). Without this, Zod probes for it and the browser logs a CSP violation.
 z.config({ jitless: true });
 
-// Same list as the slug check in supabase/migrations/0001_init.sql. Change both together.
+// Same list as businesses_slug_check in supabase/migrations/0007_security_fixes.sql.
+// Change both together. The second line: payment apps and words used in payment scams.
 export const RESERVED_SLUGS = [
   "admin", "api", "app", "assets", "auth", "dashboard", "health", "help", "home", "login",
   "logout", "public", "settings", "shop", "signup", "static", "support", "www",
+  "upi", "paytm", "phonepe", "gpay", "googlepay", "bhim", "npci", "kyc", "official", "verify",
+  "refund", "customer-care", "helpline", "payment", "payments",
 ];
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address"));
@@ -229,11 +233,12 @@ export const jobSchema = z.object({
   note: optionalText(500, "Note is too long (max 500 letters)"),
 });
 
-// UPI apps show it as "UTR", "UPI Ref No." or "Transaction ID": usually 12 digits.
+// UPI apps show it as "UTR", "UPI Ref No." or "Transaction ID": 12 digits. The database
+// takes only that form, so one payment can't be sent twice written another way.
 export const utrSchema = z
   .string()
-  .transform((v) => v.replace(/\s+/g, "").toUpperCase())
-  .pipe(z.string().regex(/^[A-Z0-9]{6,35}$/, "Enter the UTR / reference number from your UPI app (usually 12 digits)"));
+  .transform((v) => v.replace(/\s+/g, ""))
+  .pipe(z.string().regex(/^\d{12}$/, "Enter the 12-digit UTR / UPI Ref No. from your UPI app"));
 
 export const cancelReasonSchema = z
   .string()
@@ -241,11 +246,21 @@ export const cancelReasonSchema = z
   .min(1, "Write why the job is cancelled")
   .max(200, "Too long (max 200 letters)");
 
-// The public order form (the Worker checks it again).
+// The public order form (the Worker checks it again, with the same rules). The name goes
+// into the shop's WhatsApp messages, so it is a name only: no links, no extra lines.
 export const orderCustomerSchema = z.object({
-  name: z.string().trim().min(1, "Enter your name").max(100, "Name is too long"),
+  name: z
+    .string()
+    .transform(oneLine)
+    .pipe(
+      z
+        .string()
+        .min(1, "Enter your name")
+        .max(100, "Name is too long")
+        .regex(PERSON_NAME, "Use only letters, numbers, spaces and . , ' - ( )"),
+    ),
   phone: mobileSchema,
-  address: z.string().trim().max(500, "Address is too long (max 500 letters)"),
+  address: z.string().transform(oneLine).pipe(z.string().max(500, "Address is too long (max 500 letters)")),
 });
 
 export const paymentSchema = z

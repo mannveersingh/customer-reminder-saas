@@ -35,7 +35,8 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return scriptLoad;
 }
 
-function TurnstileWidget({ onToken }: { onToken: (token: string | null) => void }) {
+// `action` names the form; our Worker accepts only tokens solved for "order".
+function TurnstileWidget({ action, onToken }: { action?: string; onToken: (token: string | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -47,6 +48,7 @@ function TurnstileWidget({ onToken }: { onToken: (token: string | null) => void 
         if (cancelled || !box.current) return;
         widgetId = turnstile.render(box.current, {
           sitekey: SITE_KEY,
+          ...(action && { action }),
           theme: "light",
           size: "flexible",
           callback: (token: string) => onToken(token),
@@ -62,7 +64,7 @@ function TurnstileWidget({ onToken }: { onToken: (token: string | null) => void 
       cancelled = true;
       if (widgetId) window.turnstile?.remove(widgetId);
     };
-  }, [onToken]);
+  }, [action, onToken]);
 
   if (failed) {
     return <Alert tone="error">The security check could not load. Please check your internet and reload the page.</Alert>;
@@ -79,7 +81,7 @@ export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase") {
   let widget: ReactNode;
   let blocker: string | null; // why the form can't be sent yet, or null
   if (SITE_KEY) {
-    widget = <TurnstileWidget key={round} onToken={setToken} />;
+    widget = <TurnstileWidget key={round} action={checkedBy === "worker" ? "order" : undefined} onToken={setToken} />;
     blocker = token ? null : "Please complete the security check first.";
   } else if (DEV_WITHOUT_KEY && checkedBy === "worker") {
     const fix = "Orders need a Turnstile token even locally. Set VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA (Cloudflare's test key) in apps/web/.env.local.";

@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { sniffImageType } from "./images";
 import { paiseToInput } from "./money";
 import { ORDER_LIMITS, orderCode } from "./orders";
-import { PRODUCT_LIMITS, thumbPath } from "./products";
-import { requestIdFor, whatsappFallback, type ShopBusiness } from "./shop";
+import { PRODUCT_LIMITS, thumbPath, uploadErrorMessage } from "./products";
+import { forgetRequest, requestIdFor, whatsappFallback, type ShopBusiness } from "./shop";
 import { uuid } from "./uuid";
 
 // A tiny in-memory localStorage for these tests.
@@ -36,6 +36,11 @@ describe("photos", () => {
     expect(sniffImageType(new Uint8Array(ascii("GIF89a......")))).toBeNull();
   });
 
+  it("explains a full photo space instead of blaming the internet", () => {
+    expect(uploadErrorMessage({ message: "new row violates row-level security policy" })).toContain("photo space is full");
+    expect(uploadErrorMessage({ message: "Failed to fetch" })).toContain("check your internet");
+  });
+
   it("keeps the small copy next to the photo", () => {
     expect(thumbPath("b/1.webp")).toBe("b/1-thumb.webp");
     expect(thumbPath("b/1.jpg")).toBe("b/1-thumb.jpg");
@@ -58,6 +63,9 @@ describe("shop orders", () => {
     const first = requestIdFor("s", { a: 1, b: 2 }, buyer);
     expect(requestIdFor("s", { b: 2, a: 1 }, buyer)).toBe(first);
     expect(requestIdFor("s", { a: 1, b: 3 }, buyer)).not.toBe(first);
+    const again = requestIdFor("s", { a: 1, b: 2 }, buyer);
+    forgetRequest("s"); // the API said the id belongs to another order
+    expect(requestIdFor("s", { a: 1, b: 2 }, buyer)).not.toBe(again);
   });
 
   it("writes a WhatsApp order when the shop can't take online orders", () => {
@@ -84,7 +92,14 @@ describe("shop orders", () => {
 
 describe("plan limits", () => {
   it("match the database trigger", () => {
-    const sql = readFileSync(new URL("../../../../supabase/migrations/0001_init.sql", import.meta.url), "utf8");
+    // The newest version of enforce_plan_limit(): later migrations replace it.
+    const dir = new URL("../../../../supabase/migrations/", import.meta.url);
+    const sql = readdirSync(dir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .map((f) => readFileSync(new URL(f, dir), "utf8"))
+      .filter((text) => text.includes("function public.enforce_plan_limit()"))
+      .at(-1)!;
     const products = sql.match(/when 'products'\s+then case v_plan when 'free' then (\d+) when 'lite' then (\d+) end/)!;
     const orders = sql.match(/when 'orders'\s+then case v_plan when 'free' then (\d+) end/)!;
     expect(PRODUCT_LIMITS).toEqual({ free: Number(products[1]), lite: Number(products[2]), pro: null });

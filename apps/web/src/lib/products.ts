@@ -66,6 +66,14 @@ export async function uploadPhoto(businessId: string, photo: PreparedPhoto) {
   return { path, error: null };
 }
 
+// Storage refuses a photo the rules don't allow. From the app that means the plan's
+// photo space is full (0007_security_fixes.sql); anything else is the connection.
+export function uploadErrorMessage(error: { message?: string } | null) {
+  return error?.message?.includes("row-level security")
+    ? "Your plan's photo space is full. Remove photos you don't use, or upgrade your plan."
+    : "Could not upload the photo. Please check your internet and try again.";
+}
+
 // Best effort: a leftover file only costs a little storage.
 export async function removePhoto(path: string | null) {
   if (path) await supabase.storage.from(BUCKET).remove([path, thumbPath(path)]);

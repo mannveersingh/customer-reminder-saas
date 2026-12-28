@@ -5,6 +5,7 @@ import { Alert, Badge, Button, buttonClass, Card, EmptyState, Loading, PageError
 import { formatPaise } from "../lib/money";
 import { photoUrl } from "../lib/products";
 import {
+  forgetRequest,
   loadShop,
   placeOrder,
   requestIdFor,
@@ -282,6 +283,7 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
     setFailure(result.failure);
     if (result.failure.unavailable?.length) onUnavailable(result.failure.unavailable);
     else if (result.failure.code === "shop_closed") reload();
+    else if (result.failure.code === "request_reused") forgetRequest(business.slug); // "Try again" sends a new one
   }
 
   const limitReached = failure?.code === "order_limit_reached";

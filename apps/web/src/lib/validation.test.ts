@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   RESERVED_SLUGS,
   emailSchema,
   fieldErrors,
   mobileSchema,
+  orderCustomerSchema,
   signupSchema,
   slugSchema,
   slugify,
@@ -40,7 +41,7 @@ describe("slugs", () => {
     expect(slugSchema.safeParse(slug).success).toBe(true);
   });
 
-  it.each(["ab", "Sharma", "sharma--kirana", "-sharma", "sharma-", "sharma kirana", "a".repeat(51), "admin", "login"])(
+  it.each(["ab", "Sharma", "sharma--kirana", "-sharma", "sharma-", "sharma kirana", "a".repeat(51), "admin", "login", "paytm", "customer-care"])(
     "rejects %s",
     (slug) => {
       expect(slugSchema.safeParse(slug).success).toBe(false);
@@ -48,11 +49,47 @@ describe("slugs", () => {
   );
 
   it("blocks the same reserved words as the database", () => {
-    const sql = readFileSync(new URL("../../../../supabase/migrations/0001_init.sql", import.meta.url), "utf8");
+    // The newest migration with the list: later files replace the rule.
+    const dir = new URL("../../../../supabase/migrations/", import.meta.url);
+    const sql = readdirSync(dir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .map((f) => readFileSync(new URL(f, dir), "utf8"))
+      .filter((text) => /slug not in \(/.test(text))
+      .at(-1)!;
     const list = sql.match(/slug not in \(([^)]*)\)/)?.[1] ?? "";
     const dbWords = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
     expect(dbWords.length).toBeGreaterThan(0);
     expect([...RESERVED_SLUGS].sort()).toEqual(dbWords.sort());
+  });
+});
+
+describe("public order form", () => {
+  const order = (name: string, address = "") => orderCustomerSchema.safeParse({ name, phone: "9876543210", address });
+
+  it.each(["Ramesh Kumar", "राम शर्मा", "முருகன்", "S. K. D'Souza", "Anil-Kumar", "Ramesh (Bunty)", "Flat 12, Ravi"])(
+    "accepts the name %s",
+    (name) => {
+      expect(order(name).success).toBe(true);
+    },
+  );
+
+  it.each(["https://bit.ly/x", "Ramesh: KYC karo", "Ramesh!", "₹1 refund", "Ramesh <b>", "   "])("refuses the name %s", (name) => {
+    expect(order(name).success).toBe(false);
+  });
+
+  it("puts name and address on one line, without hidden direction marks", () => {
+    const parsed = orderCustomerSchema.parse({
+      name: "  Ramesh\nKumar\u202E ",
+      phone: "+91 98765 43210",
+      address: "Flat 2,\r\nLane 4\t Kothrud\u2066",
+    });
+    expect(parsed).toEqual({ name: "Ramesh Kumar", phone: "9876543210", address: "Flat 2, Lane 4 Kothrud" });
+  });
+
+  it("limits the address to 500 letters", () => {
+    expect(order("Ramesh", "a".repeat(500)).success).toBe(true);
+    expect(order("Ramesh", "a".repeat(501)).success).toBe(false);
   });
 });
 
