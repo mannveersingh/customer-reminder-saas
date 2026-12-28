@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { DueGroups } from "../../components/DueCard";
-import { Alert, buttonClass, Heading, Loading, PageError } from "../../components/ui";
+import { buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { todayIST } from "../../lib/dates";
 import { applyDueChange, openDues } from "../../lib/dues";
@@ -21,7 +21,7 @@ export default function Dues() {
       {!dues.data && dues.loading && <Loading />}
       {dues.error && <PageError message={dues.error} onRetry={dues.reload} />}
       {dues.data && dues.data.length === 0 && (
-        <Alert>No dues yet. Add one for a customer, like a reorder, service or payment reminder.</Alert>
+        <EmptyState title="No dues yet." hint="Add one for a customer, like a reorder, service or payment reminder." />
       )}
       {dues.data && (
         <DueGroups

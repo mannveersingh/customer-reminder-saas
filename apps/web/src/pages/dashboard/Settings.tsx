@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { AdminLink } from "../../components/AdminLink";
 import { CopyLink, PlanInfo, SLUG_TAKEN, SlugField, TypePicker, useSlugCheck } from "../../components/BusinessFields";
+import { useConfirm } from "../../components/Confirm";
+import { useToast } from "../../components/Toast";
 import { Alert, Button, Card, Heading, TextField } from "../../components/ui";
 import { hasShop, publicLink, updateBusiness, useBusiness, useCurrentBusiness, type Business } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
@@ -83,8 +85,9 @@ function DetailsForm({ business, onSaved }: Props) {
     upi_id: business.upi_id ?? "",
   });
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
 
   // Sections the new type would hide, e.g. "Products, Orders" when switching to Service.
   const hidden = sectionsFor(business.type)
@@ -106,9 +109,9 @@ function DetailsForm({ business, onSaved }: Props) {
     setBusy(true);
     const { business: saved, error } = await updateBusiness(business.id, parsed.data);
     setBusy(false);
-    if (error || !saved) return setMessage({ tone: "error", text: error ? dbErrorMessage(error) : "Could not save." });
+    if (error || !saved) return setMessage(error ? dbErrorMessage(error) : "Could not save.");
     onSaved(saved);
-    setMessage({ tone: "success", text: "Saved." });
+    toast("Saved.");
   }
 
   return (
@@ -152,7 +155,7 @@ function DetailsForm({ business, onSaved }: Props) {
           placeholder="yourname@okhdfcbank"
           error={errors.upi_id}
         />
-        {message && <Alert tone={message.tone}>{message.text}</Alert>}
+        {message && <Alert tone="error">{message}</Alert>}
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save changes"}
         </Button>
@@ -168,7 +171,8 @@ function LinkSection({ business, onSaved }: Props) {
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [changed, setChanged] = useState(false);
+  const confirm = useConfirm();
+  const toast = useToast();
   const status = useSlugCheck(slug, business.slug);
   const canChange = business.slug_changed_at === null;
 
@@ -187,9 +191,16 @@ function LinkSection({ business, onSaved }: Props) {
     if (slug === business.slug) return setError("This is already your link.");
     if (status.state === "taken") return setError(SLUG_TAKEN);
     setError("");
-    const ok = window.confirm(
-      `Change your link to ${publicLink(slug)}?\n\nYour old link will stop working. You can do this only once.`,
-    );
+    const ok = await confirm({
+      title: "Change your link?",
+      message: (
+        <>
+          New link: <strong className="break-all">{publicLink(slug)}</strong>. Your old link will stop working. You can do this
+          only once.
+        </>
+      ),
+      confirmLabel: "Haan, link badlo",
+    });
     if (!ok) return;
 
     setBusy(true);
@@ -199,14 +210,13 @@ function LinkSection({ business, onSaved }: Props) {
     if (error || !saved) return setFormError(error ? dbErrorMessage(error) : "Could not save.");
     onSaved(saved);
     setEditing(false);
-    setChanged(true);
+    toast("Link changed. Share the new link with your customers.");
   }
 
   return (
     <Card title="Your link">
       <CopyLink url={publicLink(business.slug)} />
-      {changed && <Alert tone="success">Link changed. Share the new link with your customers.</Alert>}
-      {!canChange && !changed && (
+      {!canChange && (
         <p className="text-base text-gray-700">You have already changed your link once. To change it again, contact support.</p>
       )}
       {canChange && !editing && (

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Badge, buttonClass, Heading, Loading, PageError } from "../../components/ui";
+import { Alert, Badge, buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { effectivePlan, publicLink, useCurrentBusiness } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
 import { formatPaise } from "../../lib/money";
@@ -62,7 +62,7 @@ export default function Products() {
       {!list.data && list.loading && <Loading />}
       {!list.data && list.error && <PageError message={list.error} onRetry={list.reload} />}
       {list.data?.length === 0 && (
-        <Alert>No products yet. Apne products aur rate daalo, phir shop link customers ko bhejo.</Alert>
+        <EmptyState title="No products yet." hint="Apne products aur rate daalo, phir shop link customers ko bhejo." />
       )}
 
       {list.data && list.data.length > 0 && (

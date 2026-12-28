@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useConfirm } from "../../components/Confirm";
+import { useToast } from "../../components/Toast";
 import { Alert, Button, Heading, Loading, PageError, TextField } from "../../components/ui";
 import { amcReminderDay, ASSET_COLUMNS, ASSET_TYPES, firstServiceDue, getAsset, type Asset } from "../../lib/assets";
 import { useCurrentBusiness } from "../../lib/business";
@@ -42,6 +44,8 @@ export default function AssetFormPage() {
 }
 
 function AssetForm({ customer, asset }: { customer: Customer; asset: Asset | null }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const { business } = useCurrentBusiness();
   const navigate = useNavigate();
   const today = todayIST();
@@ -90,15 +94,24 @@ function AssetForm({ customer, asset }: { customer: Customer; asset: Asset | nul
           .single();
     setBusy(false);
     if (error) return setFormError(dbErrorMessage(error));
+    toast(asset ? "Machine saved." : "Machine added.");
     navigate(`/dashboard/customers/${customer.id}`);
   }
 
   async function onDelete() {
-    if (!asset || !window.confirm("Delete this machine?\n\nIts reminders will be deleted too. Past jobs are kept.")) return;
+    if (!asset) return;
+    const ok = await confirm({
+      title: "Delete this machine?",
+      message: "Its reminders will be deleted too. Past jobs are kept.",
+      confirmLabel: "Haan, delete karo",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     const { error } = await supabase.from("assets").delete().eq("business_id", business.id).eq("id", asset.id);
     setBusy(false);
     if (error) return setFormError(dbErrorMessage(error));
+    toast("Machine deleted.");
     navigate(`/dashboard/customers/${customer.id}`, { replace: true });
   }
 

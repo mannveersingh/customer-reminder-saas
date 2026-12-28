@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useCaptcha } from "../components/Turnstile";
-import { Alert, Badge, Button, buttonClass, Card, Loading, PageError, TextArea, TextField } from "../components/ui";
+import { Alert, Badge, Button, buttonClass, Card, EmptyState, Loading, PageError, TextArea, TextField } from "../components/ui";
 import { formatPaise } from "../lib/money";
 import { photoUrl } from "../lib/products";
 import {
@@ -166,7 +166,7 @@ function Shop({ business, products, reload }: ShopProps) {
     <Frame business={business}>
       {notice && <Alert tone="warning">{notice}</Alert>}
       {products.length === 0 ? (
-        <Alert>No products yet. Please check again later.</Alert>
+        <EmptyState title="No products yet." hint="Please check again later." />
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {products.map((p) => (

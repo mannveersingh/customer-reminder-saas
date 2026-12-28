@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { hasService, type Business } from "../lib/business";
-import { addDays, DUE_GROUPS, dueGroup, dueLabel, formatTime, type DueGroup } from "../lib/dates";
+import { addDays, DUE_GROUPS, dueGroup, dueLabel, formatDay, formatTime, type DueGroup } from "../lib/dates";
 import { updateDue, type DueChanges, type DueItem } from "../lib/dues";
 import { dbErrorMessage } from "../lib/errors";
 import { formatPaise } from "../lib/money";
 import { DUE_KINDS, reminderMessage } from "../lib/reminders";
 import { ReminderButton } from "./ReminderButton";
+import { useToast } from "./Toast";
 import { Alert, Badge, Button, buttonClass } from "./ui";
 
 type CardProps = {
@@ -21,6 +22,7 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
   const [mode, setMode] = useState<"actions" | "snooze">("actions");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const toast = useToast();
   const { customer } = due;
   const late = due.due_date < today;
 
@@ -43,6 +45,9 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
     setBusy(false);
     if (error || !saved) return setError(error ? dbErrorMessage(error) : "Could not save. Please try again.");
     setMode("actions");
+    if (changes.status === "done") toast("Marked done.");
+    else if (changes.status === "dismissed") toast("Dismissed.");
+    else if (changes.status === "snoozed" && changes.due_date) toast(`Snoozed till ${formatDay(changes.due_date, today)}.`);
     onChange(saved);
   }
 

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Badge, Button, buttonClass, Heading, Loading, PageError, Screen, TextField } from "../components/ui";
+import { useConfirm } from "../components/Confirm";
+import { LogoutButton } from "../components/Session";
+import { useToast } from "../components/Toast";
+import { Alert, Badge, Button, buttonClass, EmptyState, Heading, Loading, PageError, Screen, TextField } from "../components/ui";
 import { APP_NAME } from "../config";
 import { adminBusinesses, isAdmin, pendingPlanPayments, reviewPlanPayment, type PendingPlanPayment } from "../lib/admin";
-import { logout } from "../lib/auth";
 import { useBusiness } from "../lib/business";
 import { dayOf, formatDay, formatTime, todayIST } from "../lib/dates";
 import { dbErrorMessage } from "../lib/errors";
@@ -27,7 +29,7 @@ export default function Admin() {
   }
   if (!admin.data) {
     return (
-      <Screen showLogout>
+      <Screen action={<LogoutButton />}>
         <Heading title="Not allowed" hint="Ye page sirf admin ke liye hai." />
         <Link to="/dashboard" className={buttonClass("secondary")}>
           Go to dashboard
@@ -47,7 +49,7 @@ function planLine(plan: PendingPlanPayment["business"]["plan"], expiresAt: strin
 
 function AdminPanel() {
   const today = todayIST();
-  const [message, setMessage] = useState("");
+  const toast = useToast();
   const [query, setQuery] = useState("");
   const search = useDebounced(query.trim());
   const pending = useLoad("admin-pending", async () => {
@@ -65,18 +67,15 @@ function AdminPanel() {
           <Link to="/dashboard" className="flex h-11 items-center rounded-xl px-3 text-base font-medium text-gray-700">
             Dashboard
           </Link>
-          <button type="button" onClick={logout} className="h-11 rounded-xl px-3 text-base font-medium text-gray-700">
-            Logout
-          </button>
+          <LogoutButton />
         </div>
       </div>
       <Heading title="Admin" hint="Plan payments check karo aur businesses dekho." />
-      {message && <Alert tone="success">{message}</Alert>}
 
       <h2 className="mb-3 text-xl font-bold">Plan payments to check{pending.data ? ` (${pending.data.rows.length})` : ""}</h2>
       {!pending.data && pending.loading && <Loading />}
       {!pending.data && pending.error && <PageError message={pending.error} onRetry={pending.reload} />}
-      {pending.data?.rows.length === 0 && <Alert>No payments waiting.</Alert>}
+      {pending.data?.rows.length === 0 && <EmptyState title="No payments waiting." />}
       {pending.data && pending.data.rows.length > 0 && (
         <ul className="mb-8 space-y-3">
           {pending.data.rows.map((p) => (
@@ -86,7 +85,7 @@ function AdminPanel() {
               screenshot={p.screenshot_path ? pending.data!.links.get(p.screenshot_path) : undefined}
               today={today}
               onDone={(text) => {
-                setMessage(text);
+                toast(text);
                 pending.reload();
                 businesses.reload();
               }}
@@ -107,7 +106,7 @@ function AdminPanel() {
       />
       {!businesses.data && businesses.loading && <Loading />}
       {!businesses.data && businesses.error && <PageError message={businesses.error} onRetry={businesses.reload} />}
-      {businesses.data?.length === 0 && <Alert>No business found.</Alert>}
+      {businesses.data?.length === 0 && <EmptyState title="No business found." hint="Naam ya link ka thoda hissa likh ke dekho." />}
       {businesses.data && businesses.data.length > 0 && (
         <ul className="divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200">
           {businesses.data.map((b) => (
@@ -137,15 +136,22 @@ function PendingCard({ payment: p, screenshot, today, onDone }: CardProps) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const confirm = useConfirm();
   const name = p.business.name;
   // The shop's app sends the amount, so check it against the price before verifying.
   const price = planPrice(p.plan, p.period);
 
   async function review(verify: boolean) {
-    const question = verify
-      ? `Verify ${formatPaise(p.amount_paise)} from ${name}?\n\nCheck the UTR in your bank app first. They get ${PLAN_NAMES[p.plan]} for ${PERIOD_DAYS[p.period]} days.`
-      : `Reject the payment from ${name}?`;
-    if (!window.confirm(question)) return;
+    const ok = await confirm(
+      verify
+        ? {
+            title: `Verify ${formatPaise(p.amount_paise)} from ${name}?`,
+            message: `Check the UTR in your bank app first. They get ${PLAN_NAMES[p.plan]} for ${PERIOD_DAYS[p.period]} days.`,
+            confirmLabel: "Haan, verify karo",
+          }
+        : { title: `Reject the payment from ${name}?`, message: "Their plan does not change. They see your note.", confirmLabel: "Haan, reject karo", danger: true },
+    );
+    if (!ok) return;
     setBusy(true);
     setError("");
     const { result, error } = await reviewPlanPayment(p.id, verify, note);

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- PLACEHOLDER icon (a bell). Replace with the real brand icon once the brand is final. -->
+  <rect width="64" height="64" rx="14" fill="#15803d"/>
+  <path fill="#fff" d="M32 13a3 3 0 0 0-3 3v1.6A13 13 0 0 0 19 30.3V38l-4 5v2h34v-2l-4-5v-7.7a13 13 0 0 0-10-12.7V16a3 3 0 0 0-3-3zm-5.5 34a5.5 5.5 0 0 0 11 0z"/>
+</svg>

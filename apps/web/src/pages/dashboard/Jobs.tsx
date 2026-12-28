@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { JobCard } from "../../components/JobCard";
-import { Alert, Button, buttonClass, Heading, Loading, PageError } from "../../components/ui";
+import { useToast } from "../../components/Toast";
+import { Button, buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { todayIST } from "../../lib/dates";
 import { listJobs, type JobTab } from "../../lib/jobs";
 import { SECTIONS } from "../../lib/sections";
 import { useLoad } from "../../lib/useLoad";
 
-const TABS: { id: JobTab; label: string; empty: string }[] = [
-  { id: "today", label: "Today", empty: "Aaj koi job nahi hai. No jobs for today." },
-  { id: "upcoming", label: "Upcoming", empty: "No upcoming jobs." },
-  { id: "done", label: "Done", empty: "No finished jobs yet." },
+const TABS: { id: JobTab; label: string; empty: string; emptyHint: string }[] = [
+  { id: "today", label: "Today", empty: "Aaj koi job nahi hai.", emptyHint: "No jobs for today. Naya kaam + Add job se jodo." },
+  { id: "upcoming", label: "Upcoming", empty: "No upcoming jobs.", emptyHint: "Aage ki date ke jobs yahan dikhenge." },
+  { id: "done", label: "Done", empty: "No finished jobs yet.", emptyHint: "Kaam poora hone par jobs yahan aayenge." },
 ];
 const PAGE = 30;
 
@@ -21,7 +22,7 @@ export default function Jobs() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((t) => t.id === params.get("tab")) ?? TABS[0];
   const [limit, setLimit] = useState(PAGE);
-  const [message, setMessage] = useState("");
+  const toast = useToast();
   const list = useLoad(`jobs:${business.id}:${tab.id}:${today}:${limit}`, () => listJobs(business.id, tab.id, today, limit));
 
   return (
@@ -42,7 +43,6 @@ export default function Jobs() {
             aria-pressed={tab.id === t.id}
             onClick={() => {
               setLimit(PAGE);
-              setMessage("");
               setParams(t.id === "today" ? {} : { tab: t.id }, { replace: true });
             }}
             className={`min-h-12 rounded-xl border-2 text-base font-semibold ${
@@ -54,10 +54,9 @@ export default function Jobs() {
         ))}
       </div>
 
-      {message && <Alert tone="success">{message}</Alert>}
       {!list.data && list.loading && <Loading />}
       {!list.data && list.error && <PageError message={list.error} onRetry={list.reload} />}
-      {list.data?.rows.length === 0 && <Alert>{tab.empty}</Alert>}
+      {list.data?.rows.length === 0 && <EmptyState title={tab.empty} hint={tab.emptyHint} />}
 
       {list.data && list.data.rows.length > 0 && (
         <>
@@ -69,7 +68,7 @@ export default function Jobs() {
                 business={business}
                 today={today}
                 onChanged={(text) => {
-                  setMessage(text);
+                  toast(text);
                   list.reload();
                 }}
               />

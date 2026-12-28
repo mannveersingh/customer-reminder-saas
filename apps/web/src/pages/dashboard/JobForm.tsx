@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CustomerPicker } from "../../components/CustomerPicker";
+import { useToast } from "../../components/Toast";
 import { Alert, Button, Heading, Loading, PageError, TextArea, TextField } from "../../components/ui";
 import { assetLabel, customerAssets } from "../../lib/assets";
 import { useCurrentBusiness } from "../../lib/business";
@@ -51,6 +52,7 @@ export default function JobFormPage() {
 function JobForm({ job, initialCustomer, initialAssetId }: { job: Job | null; initialCustomer: Who | null; initialAssetId: string | null }) {
   const { business } = useCurrentBusiness();
   const navigate = useNavigate();
+  const toast = useToast();
   const today = todayIST();
   const [customer, setCustomer] = useState<Who | null>(initialCustomer);
   const [values, setValues] = useState({
@@ -103,6 +105,7 @@ function JobForm({ job, initialCustomer, initialAssetId }: { job: Job | null; in
       : await supabase.from("jobs").insert({ business_id: business.id, customer_id, ...rest });
     setBusy(false);
     if (error) return setFormError(dbErrorMessage(error));
+    toast(job ? "Job saved." : "Job added.");
     navigate(parsed.data.scheduled_on > today ? "/dashboard/jobs?tab=upcoming" : "/dashboard/jobs");
   }
 

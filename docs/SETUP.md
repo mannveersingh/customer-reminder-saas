@@ -37,6 +37,7 @@ Repo: https://github.com/mannveersingh/customer-reminder-saas
 | `VITE_TURNSTILE_SITE_KEY` | `apps/web/.env.local`, Pages variable | No | Empty = dev-mode notice for login/signup. Shop orders always need a token: locally use the test key `1x00000000000000000000AA` |
 | `VITE_API_URL` | `apps/web/.env.local`, Pages variable | No | The Worker's URL. Locally `http://localhost:8787` |
 | `VITE_PLATFORM_UPI_ID` | `apps/web/.env.local`, Pages variable | No | Your UPI ID where shops pay for Lite/Pro, shown on the Plans page. Empty = plan payments off (the page says to contact support) |
+| `VITE_DEMO_WHATSAPP_NUMBER` | `apps/web/.env.local`, Pages variable | No | 10-digit mobile for the "WhatsApp par demo dekho" button on the landing page. Empty = button hidden |
 | `SUPABASE_URL` | `apps/api/.dev.vars`, Worker secret | No | Same project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Never in frontend or git |
 | `TURNSTILE_SECRET_KEY` | `apps/api/.dev.vars`, Worker secret, Supabase CAPTCHA setting | **Yes** | Never in frontend or git. Locally the test secret `1x0000000000000000000000000000000AA` |
@@ -78,9 +79,14 @@ With the test site key, login and signup also send a test token. That's fine whi
 3. Make yourself admin (SQL in `supabase/README.md`, section 2). Log in and open `/admin` (or **Settings > Open admin panel**).
 4. A shop pays by UPI and sends the UTR from **Plans**. Check the UTR and the amount in your bank or UPI app (the admin page flags an amount that isn't the plan price), then press **Verify** in `/admin`. The shop's plan switches on for 30 days (monthly) or 365 days (yearly).
 
+### Landing page and legal pages
+- The landing page (`/`), `/privacy` and `/terms` load without Supabase code, so they open fast. The page title, description and link-preview tags are written into `index.html` at build time from `APP_NAME`, `APP_TAGLINE` and `APP_DESCRIPTION` in `apps/web/src/config.ts`.
+- Before launch: set `CONTACT_EMAIL` in `apps/web/src/config.ts` (now `support@example.com`), replace the placeholder `apps/web/public/favicon.svg`, and have a lawyer read `pages/Privacy.tsx` and `pages/Terms.tsx`.
+- Once the domain is final, add `og:image` (a 1200×630 PNG) and `og:url` to `apps/web/index.html` for nicer WhatsApp previews.
+
 ## 4. Deploy overview
 
-- **Web**: connect the GitHub repo to Cloudflare Pages. Root directory `apps/web`, build command `npm run build`, output `dist`. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TURNSTILE_SITE_KEY`, `VITE_API_URL` (the Worker's `https://…workers.dev` URL) and `VITE_PLATFORM_UPI_ID` as Pages variables. A production build without the Turnstile key turns the login and signup forms off. Security headers come from `apps/web/public/_headers`. Then add the Pages URL to Supabase **URL Configuration** and turn on **CAPTCHA protection**.
+- **Web**: connect the GitHub repo to Cloudflare Pages. Root directory `apps/web`, build command `npm run build`, output `dist`. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TURNSTILE_SITE_KEY`, `VITE_API_URL` (the Worker's `https://…workers.dev` URL), `VITE_PLATFORM_UPI_ID` and `VITE_DEMO_WHATSAPP_NUMBER` as Pages variables. A production build without the Turnstile key turns the login and signup forms off. Security headers come from `apps/web/public/_headers`. Then add the Pages URL to Supabase **URL Configuration** and turn on **CAPTCHA protection**.
 - **API**: a GitHub Actions workflow will run `wrangler deploy` for `apps/api` (not added yet). Set Worker secrets with:
   ```bash
   cd apps/api

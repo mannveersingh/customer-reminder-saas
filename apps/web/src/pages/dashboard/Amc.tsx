@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ReminderButton } from "../../components/ReminderButton";
-import { Alert, Badge, buttonClass, Heading, Loading, PageError } from "../../components/ui";
+import { Badge, buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { AMC_WINDOW_DAYS, amcEnding, assetLabel } from "../../lib/assets";
 import { useCurrentBusiness } from "../../lib/business";
 import { daysBetween, formatDay, formatTime, todayIST } from "../../lib/dates";
@@ -34,7 +34,12 @@ export default function Amc() {
       <Heading title="AMC renewals" hint={`Agle ${AMC_WINDOW_DAYS} din mein khatam hone wale AMC.`} />
       {!page.data && page.loading && <Loading />}
       {page.error && <PageError message={page.error} onRetry={page.reload} />}
-      {page.data?.assets.length === 0 && <Alert>No AMC ends in the next {AMC_WINDOW_DAYS} days.</Alert>}
+      {page.data?.assets.length === 0 && (
+        <EmptyState
+          title={`No AMC ends in the next ${AMC_WINDOW_DAYS} days.`}
+          hint="Machine mein AMC ki end date daalo, reminder apne aap banega."
+        />
+      )}
 
       {page.data && page.data.assets.length > 0 && (
         <ul className="space-y-3">

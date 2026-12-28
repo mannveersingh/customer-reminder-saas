@@ -1,5 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useConfirm } from "../../components/Confirm";
+import { useToast } from "../../components/Toast";
 import { Alert, Button, Heading, Loading, PageError, TextArea, TextField } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { CUSTOMER_COLUMNS, customerByPhone, getCustomer, type Customer } from "../../lib/customers";
@@ -35,6 +37,8 @@ function NotFound() {
 
 function CustomerForm({ businessId, customer }: { businessId: string; customer: Customer | null }) {
   const navigate = useNavigate();
+  const confirm = useConfirm();
+  const toast = useToast();
   const [values, setValues] = useState({
     name: customer?.name ?? "",
     phone: customer?.phone ?? "",
@@ -82,14 +86,18 @@ function CustomerForm({ businessId, customer }: { businessId: string; customer: 
       );
     }
     if (error || !data) return setFormError(error ? dbErrorMessage(error) : "Could not save.");
+    toast(customer ? "Customer saved." : "Customer added.");
     navigate(`/dashboard/customers/${(data as Customer).id}`, { replace: !customer });
   }
 
   async function onDelete() {
     if (!customer) return;
-    const ok = window.confirm(
-      `Delete ${customer.name}?\n\nTheir reminders and jobs will be deleted too. This cannot be undone.`,
-    );
+    const ok = await confirm({
+      title: `Delete ${customer.name}?`,
+      message: "Their reminders, jobs and machines will be deleted too. This cannot be undone.",
+      confirmLabel: "Haan, delete karo",
+      danger: true,
+    });
     if (!ok) return;
     setBusy(true);
     const { error } = await supabase.from("customers").delete().eq("business_id", businessId).eq("id", customer.id);
@@ -100,6 +108,7 @@ function CustomerForm({ businessId, customer }: { businessId: string; customer: 
       );
     }
     if (error) return setFormError(dbErrorMessage(error));
+    toast(`${customer.name} deleted.`);
     navigate("/dashboard/customers", { replace: true });
   }
 

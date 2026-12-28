@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { AdminLink } from "../components/AdminLink";
 import { CopyLink, SLUG_TAKEN, SlugField, TypePicker, useSlugCheck } from "../components/BusinessFields";
-import { Alert, Button, buttonClass, Heading, Loading, LoadError, Screen, TextField } from "../components/ui";
+import { LoadError, LogoutButton } from "../components/Session";
+import { Alert, Button, buttonClass, Heading, Loading, Screen, TextField } from "../components/ui";
 import { BUSINESS_COLUMNS, hasShop, publicLink, useBusiness, type Business, type BusinessType } from "../lib/business";
 import { dbErrorMessage } from "../lib/errors";
 import { supabase } from "../lib/supabase";
@@ -25,7 +26,7 @@ export default function Onboarding() {
   if (business) return <Navigate to="/dashboard" replace />;
 
   return (
-    <Screen showLogout>
+    <Screen action={<LogoutButton />}>
       {/* An admin may have no business of their own. */}
       <AdminLink userId={userId} className="mb-6" />
       <StepLabel step={step} />

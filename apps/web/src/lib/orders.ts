@@ -1,4 +1,3 @@
-import type { Plan } from "./business";
 import { supabase } from "./supabase";
 import { must } from "./useLoad";
 
@@ -32,7 +31,7 @@ export const ORDER_STATUSES: { id: OrderStatus; label: string }[] = [
 export const PAYMENT_LABELS: Record<PaymentStatus, string> = { pending: "Not paid", paid: "Paid", partial: "Part paid" };
 
 // Same number as enforce_plan_limit() in 0001_init.sql: free plan, orders per month.
-export const ORDER_LIMITS: Record<Plan, number | null> = { free: 30, lite: null, pro: null };
+export { ORDER_LIMITS } from "./limits";
 
 // The short code customers see: "3F9A2C"
 export function orderCode(id: string) {

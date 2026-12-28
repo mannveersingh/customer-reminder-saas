@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useConfirm } from "../../components/Confirm";
+import { useToast } from "../../components/Toast";
 import { Alert, Badge, Button, buttonClass, Card, Heading, Loading, PageError, TextField } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { formatTime, todayIST } from "../../lib/dates";
@@ -18,6 +20,8 @@ const METHODS = [
 ] as const;
 
 export default function OrderDetail() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const { id = "" } = useParams();
   const { business } = useCurrentBusiness();
   const page = useLoad(`order:${business.id}:${id}`, () => getOrder(business.id, id));
@@ -43,13 +47,17 @@ export default function OrderDetail() {
 
   async function setStatus(status: OrderStatus) {
     if (status === order.status) return;
-    if (status === "cancelled" && !window.confirm(`Cancel order #${code}?`)) return;
+    if (status === "cancelled") {
+      const ok = await confirm({ title: `Cancel order #${code}?`, confirmLabel: "Haan, cancel karo", danger: true });
+      if (!ok) return;
+    }
     setBusy(true);
     setError("");
     const { error } = await supabase.from("orders").update({ status }).eq("business_id", business.id).eq("id", order.id);
     setBusy(false);
     if (error) return setError(dbErrorMessage(error));
     page.setData({ ...page.data!, order: { ...order, status } });
+    toast(`Order #${code}: ${ORDER_STATUSES.find((s) => s.id === status)?.label}.`);
   }
 
   const hello = `Namaste ${order.customer_name} ji, ${business.name} se. Aapka order #${code} (${formatPaise(order.total_paise)}) mil gaya hai.`;
@@ -168,6 +176,7 @@ type PaymentProps = {
 // database then sets the order's payment status from the total paid.
 function PaymentCard({ order, paid, due, onSaved, onLocalStatus }: PaymentProps) {
   const { business } = useCurrentBusiness();
+  const toast = useToast();
   const [method, setMethod] = useState<"cash" | "upi" | "other" | "">("");
   const [amount, setAmount] = useState("");
   const [part, setPart] = useState(false);
@@ -191,6 +200,7 @@ function PaymentCard({ order, paid, due, onSaved, onLocalStatus }: PaymentProps)
     if (error) return setError(dbErrorMessage(error));
     setAmount("");
     setPart(false);
+    toast(`${formatPaise(amountPaise)} payment saved.`);
     onSaved();
   }
 

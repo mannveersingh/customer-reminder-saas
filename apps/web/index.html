@@ -1,9 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title></title>
+    <!-- The %…% values come from src/config.ts and src/index.css (see vite.config.ts). -->
+    <title>%APP_TITLE%</title>
+    <meta name="description" content="%APP_DESCRIPTION%" />
+    <meta name="theme-color" content="%THEME_COLOR%" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Link previews (WhatsApp, Facebook, X). Add og:image and og:url once the domain is final. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="%APP_NAME%" />
+    <meta property="og:title" content="%APP_TITLE%" />
+    <meta property="og:description" content="%APP_DESCRIPTION%" />
+    <meta property="og:locale" content="en_IN" />
+    <meta name="twitter:card" content="summary" />
   </head>
   <body class="bg-white text-gray-900 antialiased">
     <div id="root"></div>

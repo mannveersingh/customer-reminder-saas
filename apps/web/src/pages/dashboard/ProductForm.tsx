@@ -1,5 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useConfirm } from "../../components/Confirm";
+import { useToast } from "../../components/Toast";
 import { Alert, Button, buttonClass, Heading, Loading, PageError, TextField } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
@@ -47,6 +49,8 @@ function limitMessage(text: string): ReactNode {
 function ProductForm({ product }: { product: Product | null }) {
   const { business } = useCurrentBusiness();
   const navigate = useNavigate();
+  const confirm = useConfirm();
+  const toast = useToast();
   const [values, setValues] = useState({
     name: product?.name ?? "",
     price: product ? paiseToInput(product.price_paise) : "",
@@ -121,16 +125,20 @@ function ProductForm({ product }: { product: Product | null }) {
       return setFormError(message.startsWith("Plan limit reached") ? limitMessage(message) : message);
     }
     if (product?.image_path && product.image_path !== imagePath) await removePhoto(product.image_path);
+    toast(product ? "Product saved." : "Product added.");
     navigate("/dashboard/products");
   }
 
   async function onDelete() {
-    if (!product || !window.confirm(`Delete ${product.name}?\n\nThis cannot be undone.`)) return;
+    if (!product) return;
+    const ok = await confirm({ title: `Delete ${product.name}?`, message: "This cannot be undone.", confirmLabel: "Haan, delete karo", danger: true });
+    if (!ok) return;
     setBusy(true);
     const { error } = await supabase.from("products").delete().eq("business_id", business.id).eq("id", product.id);
     setBusy(false);
     if (error) return setFormError(dbErrorMessage(error));
     await removePhoto(product.image_path);
+    toast(`${product.name} deleted.`);
     navigate("/dashboard/products", { replace: true });
   }
 

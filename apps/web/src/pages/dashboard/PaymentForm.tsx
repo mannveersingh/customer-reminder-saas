@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CustomerPicker } from "../../components/CustomerPicker";
+import { useToast } from "../../components/Toast";
 import { Alert, Button, Heading, Loading, TextField } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { getCustomer, type Customer } from "../../lib/customers";
 import { todayIST } from "../../lib/dates";
+import { formatPaise } from "../../lib/money";
 import { dbErrorMessage } from "../../lib/errors";
 import { supabase } from "../../lib/supabase";
 import { useLoad } from "../../lib/useLoad";
@@ -38,6 +40,7 @@ export default function PaymentFormPage() {
 function PaymentForm({ initialCustomer, back }: { initialCustomer: Customer | null; back?: string }) {
   const { business } = useCurrentBusiness();
   const navigate = useNavigate();
+  const toast = useToast();
   const today = todayIST();
   const [customer, setCustomer] = useState<Customer | null>(initialCustomer);
   const [values, setValues] = useState({ amount: "", method: "", paid_on: today, note: "" });
@@ -66,6 +69,7 @@ function PaymentForm({ initialCustomer, back }: { initialCustomer: Customer | nu
     const { error } = await supabase.from("payments").insert({ business_id: business.id, ...parsed.data });
     setBusy(false);
     if (error) return setFormError(dbErrorMessage(error));
+    toast(`${formatPaise(parsed.data.amount_paise)} from ${customer?.name ?? "the customer"} saved.`);
     navigate(back ?? `/dashboard/customers/${parsed.data.customer_id}`);
   }
 

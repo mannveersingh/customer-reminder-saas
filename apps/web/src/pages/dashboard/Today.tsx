@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { DueGroups } from "../../components/DueCard";
-import { Alert, buttonClass, Heading, Loading, PageError } from "../../components/ui";
+import { buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { AMC_WINDOW_DAYS } from "../../lib/assets";
 import { hasService, hasShop, useCurrentBusiness } from "../../lib/business";
 import { addDays, todayIST } from "../../lib/dates";
@@ -124,7 +124,7 @@ export default function Today() {
           <h2 className="mb-1 text-xl font-bold">Aaj ke kaam</h2>
           <p className="mb-4 text-sm text-gray-600">Reminders due today, and late ones.</p>
           {dues.length === 0 ? (
-            <Alert>Aaj koi reminder nahi hai. Nothing due today.</Alert>
+            <EmptyState title="Aaj koi reminder nahi hai." hint="Nothing due today." />
           ) : (
             <DueGroups
               dues={dues}

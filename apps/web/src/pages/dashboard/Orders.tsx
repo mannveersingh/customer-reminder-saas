@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CopyLink } from "../../components/BusinessFields";
-import { Alert, Badge, Button, Heading, Loading, PageError } from "../../components/ui";
+import { Alert, Badge, Button, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { effectivePlan, publicLink, useCurrentBusiness } from "../../lib/business";
 import { formatTime, todayIST } from "../../lib/dates";
 import { formatPaise } from "../../lib/money";
@@ -82,12 +82,11 @@ export default function Orders() {
 
       {list.data?.rows.length === 0 &&
         (status === "all" ? (
-          <>
-            <Alert>No orders yet. Share your shop link so customers can order:</Alert>
+          <EmptyState title="No orders yet." hint="Share your shop link so customers can order:">
             <CopyLink url={publicLink(business.slug)} />
-          </>
+          </EmptyState>
         ) : (
-          <Alert>No {FILTERS.find((f) => f.id === status)?.label.toLowerCase()} orders.</Alert>
+          <EmptyState title={`No ${FILTERS.find((f) => f.id === status)?.label.toLowerCase()} orders.`} />
         ))}
 
       {list.data && list.data.rows.length > 0 && (

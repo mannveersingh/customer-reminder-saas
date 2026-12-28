@@ -6,14 +6,16 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { APP_NAME } from "../config";
-import { logout } from "../lib/auth";
 
-type Variant = "primary" | "secondary";
+// No Supabase imports in this file: the public pages use it and must stay small.
+
+type Variant = "primary" | "secondary" | "danger";
 type Size = "lg" | "md" | "sm";
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-accent text-white hover:bg-accent-dark",
   secondary: "border border-gray-300 bg-white text-gray-900 hover:bg-gray-50",
+  danger: "bg-red-700 text-white hover:bg-red-800",
 };
 
 // "sm" keeps the same tap height but fits three buttons side by side on a small phone.
@@ -35,16 +37,13 @@ export function Button({ variant = "primary", size = "md", className = "", type 
 }
 
 // Page frame for screens outside the dashboard (login, signup, onboarding).
-export function Screen({ children, showLogout = false }: { children: ReactNode; showLogout?: boolean }) {
+// `action` sits on the right of the top bar, e.g. <LogoutButton /> from Session.tsx.
+export function Screen({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6">
       <div className="mb-6 flex min-h-11 items-center justify-between">
         <p className="text-lg font-bold text-accent">{APP_NAME}</p>
-        {showLogout && (
-          <button type="button" onClick={logout} className="h-11 rounded-xl px-3 text-base font-medium text-gray-700">
-            Logout
-          </button>
-        )}
+        {action}
       </div>
       {children}
     </main>
@@ -167,6 +166,17 @@ export function Alert({ tone = "info", children }: { tone?: keyof typeof TONES; 
   );
 }
 
+// What a list shows when it has nothing in it: what's missing, and what to do next.
+export function EmptyState({ title, hint, children }: { title: string; hint?: ReactNode; children?: ReactNode }) {
+  return (
+    <div role="status" className="mb-5 rounded-2xl border-2 border-dashed border-gray-200 px-4 py-6 text-center">
+      <p className="text-lg font-semibold text-gray-800">{title}</p>
+      {hint && <p className="mt-1 text-base text-gray-600">{hint}</p>}
+      {children && <div className="mt-4 text-left">{children}</div>}
+    </div>
+  );
+}
+
 // A titled block on a settings-style page.
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -194,19 +204,5 @@ export function PageError({ message, onRetry }: { message: string; onRetry: () =
         Try again
       </Button>
     </>
-  );
-}
-
-export function LoadError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <Screen>
-      <Alert tone="error">Could not load your business. Please check your internet and try again.</Alert>
-      <div className="space-y-3">
-        <Button onClick={onRetry}>Try again</Button>
-        <Button variant="secondary" onClick={logout}>
-          Logout
-        </Button>
-      </div>
-    </Screen>
   );
 }

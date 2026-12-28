@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Badge, Button, buttonClass, Heading, Loading, PageError, TextField } from "../../components/ui";
+import { Alert, Badge, Button, buttonClass, EmptyState, Heading, Loading, PageError, TextField } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { allCustomers, listCustomers } from "../../lib/customers";
 import { downloadFile, toCsv } from "../../lib/csv";
@@ -74,12 +74,12 @@ export default function Customers() {
       {!list.data && list.error && <PageError message={list.error} onRetry={list.reload} />}
 
       {noCustomersYet && (
-        <Alert>
-          No customers yet. Pehla customer add karo, ya Excel/Google Sheets se CSV import karo.
-        </Alert>
+        <EmptyState title="No customers yet." hint="Pehla customer add karo, ya Excel/Google Sheets se CSV import karo." />
       )}
 
-      {list.data && !noCustomersYet && rows.length === 0 && <Alert>No customer found for "{search}".</Alert>}
+      {list.data && !noCustomersYet && rows.length === 0 && (
+        <EmptyState title={`No customer found for "${search}".`} hint="Naam ya mobile number ka thoda hissa likh ke dekho." />
+      )}
 
       {rows.length > 0 && (
         <>

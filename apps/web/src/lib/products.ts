@@ -1,4 +1,3 @@
-import type { Plan } from "./business";
 import type { PreparedPhoto } from "./images";
 import { supabase } from "./supabase";
 import { must } from "./useLoad";
@@ -18,7 +17,7 @@ export type Product = {
 export const PRODUCT_COLUMNS = "id, name, price_paise, unit, image_path, reorder_days, is_available, sort_order";
 
 // Same numbers as enforce_plan_limit() in 0001_init.sql. Change both together.
-export const PRODUCT_LIMITS: Record<Plan, number | null> = { free: 20, lite: 200, pro: null };
+export { PRODUCT_LIMITS } from "./limits";
 
 const BUCKET = "product-images";
 

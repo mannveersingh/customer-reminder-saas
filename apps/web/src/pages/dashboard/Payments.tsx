@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ReminderButton } from "../../components/ReminderButton";
-import { Alert, Badge, Button, buttonClass, Heading, Loading, PageError } from "../../components/ui";
+import { Badge, Button, buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { formatDay, todayIST } from "../../lib/dates";
 import { formatPaise } from "../../lib/money";
@@ -112,7 +112,7 @@ function Received() {
 
       {!list.data && list.loading && <Loading />}
       {!list.data && list.error && <PageError message={list.error} onRetry={list.reload} />}
-      {list.data?.length === 0 && <Alert>No payments here.</Alert>}
+      {list.data?.length === 0 && <EmptyState title="No payments here." hint="Filter badal ke dekho, ya + Record payment se likho." />}
       {list.data && list.data.length > 0 && (
         <>
           <ul className="divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200">
@@ -153,7 +153,7 @@ function UdhaarList() {
 
   if (!list.data && list.loading) return <Loading />;
   if (!list.data && list.error) return <PageError message={list.error} onRetry={list.reload} />;
-  if (list.data?.length === 0) return <Alert tone="success">Kisi ka udhaar baaki nahi hai. Nobody owes you money.</Alert>;
+  if (list.data?.length === 0) return <EmptyState title="Kisi ka udhaar baaki nahi hai." hint="Nobody owes you money." />;
 
   return (
     <>

@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
-import { Alert, buttonClass, Loading, LoadError } from "../../components/ui";
+import { LoadError, LogoutButton } from "../../components/Session";
+import { Alert, buttonClass, Loading } from "../../components/ui";
 import { APP_NAME } from "../../config";
-import { logout } from "../../lib/auth";
 import { useBusiness } from "../../lib/business";
 import { dayOf, formatDay } from "../../lib/dates";
 import { PLAN_NAMES, planExpired } from "../../lib/plans";
@@ -52,13 +52,7 @@ export default function DashboardLayout() {
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-gray-200 bg-white px-4">
           <p className="truncate text-lg font-semibold">{business.name}</p>
-          <button
-            type="button"
-            onClick={logout}
-            className="h-11 shrink-0 rounded-xl px-3 text-base font-medium text-gray-700 hover:bg-gray-50"
-          >
-            Logout
-          </button>
+          <LogoutButton />
         </header>
         <main className="mx-auto max-w-2xl px-4 pt-6 pb-28 md:pb-10">
           {planExpired(business) && (

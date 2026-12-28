@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CustomerPicker } from "../../components/CustomerPicker";
+import { useToast } from "../../components/Toast";
 import { Alert, Button, Heading, Loading, TextField } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { getCustomer, type Customer } from "../../lib/customers";
@@ -31,6 +32,7 @@ const QUICK_DATES = [
 ];
 
 function DueForm({ initialCustomer }: { initialCustomer: Customer | null }) {
+  const toast = useToast();
   const { business } = useCurrentBusiness();
   const navigate = useNavigate();
   const today = todayIST();
@@ -66,6 +68,7 @@ function DueForm({ initialCustomer }: { initialCustomer: Customer | null }) {
     const { error } = await supabase.from("due_items").insert({ business_id: business.id, ...parsed.data });
     setBusy(false);
     if (error) return setFormError(dbErrorMessage(error));
+    toast("Due added.");
     navigate(initialCustomer ? `/dashboard/customers/${initialCustomer.id}` : "/dashboard/dues");
   }
 

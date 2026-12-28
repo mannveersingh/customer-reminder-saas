@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
-import { Button, Loading, LoadError, PageError } from "../components/ui";
+import { LoadError } from "../components/Session";
+import { Button, Loading, PageError } from "../components/ui";
 import { useBusiness } from "../lib/business";
 import { formatTime } from "../lib/dates";
 import { formatPaise } from "../lib/money";

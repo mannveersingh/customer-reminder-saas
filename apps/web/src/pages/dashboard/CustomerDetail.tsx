@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DueCard } from "../../components/DueCard";
 import { JobCard } from "../../components/JobCard";
-import { Alert, Badge, buttonClass, Card, Heading, Loading, PageError } from "../../components/ui";
+import { useToast } from "../../components/Toast";
+import { Badge, buttonClass, Card, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { assetLabel, customerAssets, type Asset } from "../../lib/assets";
 import { hasService, hasShop, useCurrentBusiness } from "../../lib/business";
 import { getCustomer, type CustomerSummary } from "../../lib/customers";
@@ -120,7 +120,7 @@ export default function CustomerDetail() {
   const today = todayIST();
   const service = hasService(business.type);
   const page = useLoad(`customer-page:${business.id}:${id}`, () => loadCustomerPage(business.id, id, service));
-  const [jobMessage, setJobMessage] = useState("");
+  const toast = useToast();
 
   if (page.loading && !page.data) return <Loading />;
   if (page.error) return <PageError message={page.error} onRetry={page.reload} />;
@@ -192,7 +192,7 @@ export default function CustomerDetail() {
           <h2 className="mb-1 text-lg font-bold">Machines</h2>
           <p className="mb-3 text-sm text-gray-600">Customer ki machines aur agli service.</p>
           {assets.length === 0 ? (
-            <Alert>No machines yet.</Alert>
+            <EmptyState title="No machines yet." hint="AC, RO ya koi bhi machine jodo, service reminder apne aap banega." />
           ) : (
             <ul className="divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200">
               {assets.map((a) => {
@@ -237,9 +237,8 @@ export default function CustomerDetail() {
       {service && (
         <section className="mb-8">
           <h2 className="mb-3 text-lg font-bold">Jobs</h2>
-          {jobMessage && <Alert tone="success">{jobMessage}</Alert>}
           {jobs.length === 0 ? (
-            <Alert>No jobs yet.</Alert>
+            <EmptyState title="No jobs yet." />
           ) : (
             <ul className="space-y-3">
               {jobs.map((j) => (
@@ -250,7 +249,7 @@ export default function CustomerDetail() {
                   today={today}
                   showCustomer={false}
                   onChanged={(text) => {
-                    setJobMessage(text);
+                    toast(text);
                     page.reload();
                   }}
                 />
@@ -266,7 +265,7 @@ export default function CustomerDetail() {
       <h2 className="mb-1 text-lg font-bold">Upcoming dues</h2>
       <p className="mb-3 text-sm text-gray-600">Aane wale reminders.</p>
       {dues.length === 0 ? (
-        <Alert>No dues for this customer.</Alert>
+        <EmptyState title="No dues for this customer." />
       ) : (
         <ul className="mb-8 space-y-3">
           {dues.map((d) => (

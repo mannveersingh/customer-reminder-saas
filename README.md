@@ -4,7 +4,7 @@
 
 A SaaS for local businesses in India, with two modes.
 
-**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, the Today page, shop mode (products with photos, the public order page, orders), service mode (machines, jobs, AMC renewals), payments with the udhaar list, plans (pay by UPI, admin verifies) and the admin page. Plan prices are placeholders.
+**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, the Today page, shop mode (products with photos, the public order page, orders), service mode (machines, jobs, AMC renewals), payments with the udhaar list, plans (pay by UPI, admin verifies), the admin page, and the public landing, Privacy Policy and Terms pages. Plan prices, the contact email and the legal text are placeholders to review before launch.
 
 ## Modes
 

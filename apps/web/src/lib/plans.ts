@@ -1,27 +1,19 @@
 import { APP_NAME, PLAN_PRICES, PLATFORM_UPI_ID } from "../config";
-import { CUSTOMER_LIMITS, effectivePlan, type Business, type Plan } from "./business";
+import { effectivePlan, type Business } from "./business";
 import type { PreparedPhoto } from "./images";
+import { PLAN_NAMES } from "./limits";
 import { upiAmount } from "./money";
-import { ORDER_LIMITS } from "./orders";
-import { PRODUCT_LIMITS } from "./products";
 import { supabase } from "./supabase";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { must } from "./useLoad";
 import { uuid } from "./uuid";
 
+export { PLAN_LIMITS, PLAN_NAMES } from "./limits";
+
 export type PaidPlan = "lite" | "pro";
 export type Period = "monthly" | "yearly";
 
-export const PLAN_NAMES: Record<Plan, string> = { free: "Free", lite: "Lite", pro: "Pro" };
 export const PERIOD_DAYS: Record<Period, number> = { monthly: 30, yearly: 365 }; // same as 0006
-
-// What each plan allows. null = no limit. The numbers come from the database rules.
-export const PLAN_LIMITS = (["free", "lite", "pro"] as Plan[]).map((plan) => ({
-  plan,
-  customers: CUSTOMER_LIMITS[plan],
-  products: PRODUCT_LIMITS[plan],
-  ordersPerMonth: ORDER_LIMITS[plan],
-}));
 
 export function planPrice(plan: PaidPlan, period: Period): number {
   return PLAN_PRICES[plan][period];
