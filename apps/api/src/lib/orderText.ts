@@ -45,7 +45,7 @@ export function upiLink(o: PlacedOrder) {
   return `upi://pay?pa=${o.business_upi}&pn=${name}&am=${upiAmount(o.total_paise)}&cu=INR&tn=${note}`;
 }
 
-function formatPhone(phone: string) {
+export function formatPhone(phone: string) {
   return `${phone.slice(0, 5)} ${phone.slice(5)}`;
 }
 

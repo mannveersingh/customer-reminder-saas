@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
+import { CopyLink } from "../components/BusinessFields";
 import { useCaptcha } from "../components/Turnstile";
 import { Alert, Badge, Button, buttonClass, Card, EmptyState, Loading, PageError, TextArea, TextField } from "../components/ui";
 import { formatPaise } from "../lib/money";
 import { photoUrl } from "../lib/products";
 import {
   forgetRequest,
+  loadPaymentState,
   loadShop,
   ORDER_MESSAGES,
   placeOrder,
@@ -16,16 +18,18 @@ import {
   savedCart,
   savedOrder,
   saveOrder,
+  sendUtr,
   whatsappFallback,
   type Buyer,
   type Cart,
   type OrderFailure,
+  type PaymentState,
   type PlacedOrder,
   type ShopBusiness,
   type ShopProduct,
 } from "../lib/shop";
 import { useLoad } from "../lib/useLoad";
-import { fieldErrors, orderCustomerSchema, type FieldErrors } from "../lib/validation";
+import { fieldErrors, orderCustomerSchema, orderUtrSchema, type FieldErrors } from "../lib/validation";
 
 const UpiQr = lazy(() => import("../components/UpiQr"));
 const MAX_QTY = 99;
@@ -348,6 +352,16 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
           maxLength={500}
           error={errors.address}
         />
+        <TextField
+          label="Email (order ki jaankari ke liye, optional)"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          maxLength={254}
+          value={buyer.email ?? ""}
+          onChange={(e) => update("email", e.target.value)}
+          error={errors.email}
+        />
         {captcha.widget}
         {failure && (
           <Alert tone="error">
@@ -361,16 +375,10 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
         )}
         {/* After the monthly limit, trying again can't work; WhatsApp above is the way. */}
         {!fallback && (
-          <Button type="submit" disabled={busy || lines.length === 0 || !captcha.token}>
+          <Button type="submit" disabled={busy || lines.length === 0 || captcha.waitText !== null}>
             {busy
               ? "Placing order…"
-              : !captcha.token
-                ? captcha.status === "failed"
-                  ? "Security check baaki hai"
-                  : "Verifying…"
-                : canRetry
-                  ? "Try again"
-                  : `Place order · ${formatPaise(total)}`}
+              : (captcha.waitText ?? (canRetry ? "Try again" : `Place order · ${formatPaise(total)}`))}
           </Button>
         )}
       </form>
@@ -411,19 +419,7 @@ function Done({ business, placed, onDone }: { business: ShopBusiness; placed: Pl
       </Card>
 
       <div className="space-y-3">
-        {upi_url && (
-          <>
-            <a href={upi_url} className={buttonClass()}>
-              Pay {formatPaise(order.total_paise)} via UPI
-            </a>
-            <div className="flex flex-col items-center rounded-2xl border border-gray-200 p-4">
-              <Suspense fallback={<div className="h-56 w-56" />}>
-                <UpiQr value={upi_url} />
-              </Suspense>
-              <p className="mt-2 text-sm text-gray-600">Or scan with any UPI app</p>
-            </div>
-          </>
-        )}
+        {upi_url && <UpiPayment business={business} placed={placed} upiUrl={upi_url} />}
         {whatsapp_url && (
           <a href={whatsapp_url} target="_blank" rel="noopener noreferrer" className={buttonClass(upi_url ? "secondary" : "primary")}>
             WhatsApp par order bhejein
@@ -434,5 +430,107 @@ function Done({ business, placed, onDone }: { business: ShopBusiness; placed: Pl
         </Button>
       </div>
     </Frame>
+  );
+}
+
+// Pay by UPI, then send the UTR. The app can't see the shop's bank account, so it never says
+// "paid" by itself: the shop checks and decides, and this page shows what it decided.
+function UpiPayment({ business, placed, upiUrl }: { business: ShopBusiness; placed: PlacedOrder; upiUrl: string }) {
+  const { id, total_paise } = placed.order;
+  const [state, setState] = useState<PaymentState | null>(null); // null: not known yet
+  const [utr, setUtr] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function check() {
+    const result = await loadPaymentState(id);
+    if ("state" in result) setState(result.state);
+    return result;
+  }
+
+  // Now, and whenever the customer comes back to this page (e.g. from the UPI app).
+  useEffect(() => {
+    void check();
+    const onShow = () => document.visibilityState === "visible" && void check();
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, [id]);
+
+  async function onCheck() {
+    setBusy(true);
+    setError("");
+    const result = await check();
+    setBusy(false);
+    if ("error" in result) setError(result.error);
+  }
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    const parsed = orderUtrSchema.safeParse(utr);
+    if (!parsed.success) return setError(parsed.error.issues[0].message);
+    setBusy(true);
+    setError("");
+    const result = await sendUtr(id, parsed.data);
+    setBusy(false);
+    if ("error" in result) {
+      setError(result.error);
+      void check(); // e.g. already sent from another tab
+      return;
+    }
+    setUtr("");
+    setState(result.state);
+    saveOrder(business.slug, { ...placed, claimed: true }); // keep this page for the shop's answer
+  }
+
+  if (state === "verified" || state === "paid") return <Alert tone="success">Payment mil gaya. Dukaan ne confirm kar diya.</Alert>;
+  if (state === "cancelled") return <Alert tone="warning">Ye order cancel ho gaya hai. Payment mat karo; koi sawal ho to dukaan se baat karo.</Alert>;
+  if (state === "payment_claimed") {
+    return (
+      <Alert>
+        <strong>UTR bhej diya.</strong> Dukaan apne bank ya UPI app mein check karke payment confirm karegi.
+        {error && <span className="mt-2 block text-red-700">{error}</span>}
+        <Button variant="secondary" size="sm" className="mt-3" onClick={onCheck} disabled={busy}>
+          {busy ? "Dekh rahe hain…" : "Payment status dekho"}
+        </Button>
+      </Alert>
+    );
+  }
+
+  return (
+    <>
+      {state === "rejected" && (
+        <Alert tone="error">Dukaan ko ye payment nahi mila. UPI app mein UTR dekho aur sahi UTR phir se daalo, ya dukaan se baat karo.</Alert>
+      )}
+      <a href={upiUrl} className={buttonClass()}>
+        Pay {formatPaise(total_paise)} via UPI
+      </a>
+      <div className="flex flex-col items-center rounded-2xl border border-gray-200 p-4">
+        <Suspense fallback={<div className="h-56 w-56" />}>
+          <UpiQr value={upiUrl} />
+        </Suspense>
+        <p className="mt-2 text-sm text-gray-600">Ya kisi bhi UPI app se scan karo, ya is UPI ID par bhejo:</p>
+      </div>
+      {business.upi_id && <CopyLink url={business.upi_id} what="UPI ID" />}
+      <form onSubmit={onSubmit} noValidate className="rounded-2xl border border-gray-200 p-4">
+        <TextField
+          label="UTR / transaction ID daalo"
+          autoComplete="off"
+          autoCapitalize="characters"
+          maxLength={40}
+          placeholder="e.g. 412345678901"
+          value={utr}
+          onChange={(e) => {
+            setUtr(e.target.value);
+            setError("");
+          }}
+          hint="Payment ke baad UPI app mein 12 digit ka UTR / Ref No. milega. Dukaan ise dekh kar payment confirm karegi."
+          error={error}
+        />
+        <Button type="submit" disabled={busy}>
+          {busy ? "Bhej rahe hain…" : "Maine pay kar diya"}
+        </Button>
+      </form>
+    </>
   );
 }

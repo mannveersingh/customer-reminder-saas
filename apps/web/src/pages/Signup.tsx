@@ -65,8 +65,8 @@ export default function Signup() {
           error={errors.confirm}
         />
         {captcha.widget}
-        <Button type="submit" disabled={busy}>
-          {busy ? "Creating account…" : "Create account"}
+        <Button type="submit" disabled={busy || captcha.waitText !== null}>
+          {busy ? "Creating account…" : (captcha.waitText ?? "Create account")}
         </Button>
       </form>
       <p className="mt-6 text-center text-base">

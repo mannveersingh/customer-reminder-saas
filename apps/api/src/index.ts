@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { strictCors } from "./middleware/cors";
 import { rateLimit } from "./middleware/rateLimit";
 import { securityHeaders } from "./middleware/securityHeaders";
+import { ownerOrders } from "./routes/ownerOrders";
 import { publicOrders } from "./routes/publicOrders";
 import type { AppEnv } from "./types";
 
@@ -14,6 +15,7 @@ app.use("*", rateLimit({ limit: 60, windowMs: 60_000 }));
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/public/orders", publicOrders);
+app.route("/owner/orders", ownerOrders);
 
 app.notFound((c) => c.json({ error: "Not found" }, 404));
 

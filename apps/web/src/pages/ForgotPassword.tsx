@@ -54,8 +54,8 @@ export default function ForgotPassword() {
       <form onSubmit={onSubmit} noValidate>
         <TextField label="Email" name="email" type="email" inputMode="email" autoComplete="email" error={errors.email} />
         {captcha.widget}
-        <Button type="submit" disabled={busy}>
-          {busy ? "Sending…" : "Send reset link"}
+        <Button type="submit" disabled={busy || captcha.waitText !== null}>
+          {busy ? "Sending…" : (captcha.waitText ?? "Send reset link")}
         </Button>
       </form>
       <p className="mt-6 text-center text-base">

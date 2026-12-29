@@ -53,8 +53,8 @@ export default function Login() {
           error={errors.password}
         />
         {captcha.widget}
-        <Button type="submit" disabled={busy}>
-          {busy ? "Logging in…" : "Login"}
+        <Button type="submit" disabled={busy || captcha.waitText !== null}>
+          {busy ? "Logging in…" : (captcha.waitText ?? "Login")}
         </Button>
       </form>
       <div className="mt-6 space-y-4 text-center text-base">

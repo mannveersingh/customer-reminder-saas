@@ -29,7 +29,7 @@ export async function loadShop(slug: string) {
 // ---- Kept on this phone, so a failed order or a reload never loses the cart ----
 
 export type Cart = Record<string, number>; // product id -> quantity
-export type Buyer = { name: string; phone: string; address: string };
+export type Buyer = { name: string; phone: string; address: string; email?: string };
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -75,12 +75,14 @@ export type PlacedOrder = {
   };
   upi_url: string | null;
   whatsapp_url: string | null;
+  claimed?: boolean; // a UTR was sent from this phone
 };
 
-// The success screen survives a reload (e.g. after paying in the UPI app) for 3 hours.
+// The success screen survives a reload (e.g. after paying in the UPI app) for 3 hours. After
+// sending a UTR: 2 days, so the customer can see the shop's answer and send it again.
 export function savedOrder(slug: string): PlacedOrder | null {
   const saved = read<{ at: number; placed: PlacedOrder } | null>(`shop:${slug}:placed`, null);
-  return saved && Date.now() - saved.at < 3 * 3_600_000 ? saved.placed : null;
+  return saved && Date.now() - saved.at < (saved.placed.claimed ? 48 : 3) * 3_600_000 ? saved.placed : null;
 }
 export function saveOrder(slug: string, placed: PlacedOrder | null) {
   write(`shop:${slug}:placed`, placed && { at: Date.now(), placed });
@@ -146,6 +148,30 @@ export async function placeOrder(body: {
     clearTimeout(timer);
   }
 }
+
+// ---- UPI payment check: the customer sends the UTR, the shop checks and decides ----
+
+// paid: the shop recorded the payment itself (e.g. cash). The rest: payment_claim in 0008.
+export type PaymentState = "unpaid" | "payment_claimed" | "verified" | "rejected" | "paid" | "cancelled";
+
+async function paymentRequest(orderId: string, init?: RequestInit): Promise<{ state: PaymentState } | { error: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const res = await fetch(`${API_URL}/public/orders/${orderId}/payment`, { ...init, signal: controller.signal });
+    const json = (await res.json().catch(() => ({}))) as { payment?: PaymentState; error?: string };
+    return res.ok && json.payment ? { state: json.payment } : { error: json.error ?? "Kuch gadbad hui. Phir try karo." };
+  } catch {
+    return { error: "Server tak nahi pahunche. Internet check karo aur phir try karo." };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const loadPaymentState = (orderId: string) => paymentRequest(orderId);
+
+export const sendUtr = (orderId: string, utr: string) =>
+  paymentRequest(orderId, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ utr }) });
 
 // When the shop can't take online orders, the customer can still send the list on WhatsApp.
 export function whatsappFallback(business: ShopBusiness, lines: { product: ShopProduct; qty: number }[], buyer: Buyer) {

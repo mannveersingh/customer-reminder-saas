@@ -1,0 +1,41 @@
+// Cloudflare Turnstile's script. In its own small file so main.tsx can start loading it at once,
+// while the rest of the page is still on its way.
+export const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
+
+export type TurnstileApi = {
+  render: (container: HTMLElement, options: Record<string, unknown>) => string;
+  reset: (widgetId: string) => void;
+  remove: (widgetId: string) => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+let scriptLoad: Promise<TurnstileApi> | undefined;
+
+// Loads the script once, only on pages that need it.
+export function loadTurnstile(): Promise<TurnstileApi> {
+  scriptLoad ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile missing")));
+    script.onerror = () => {
+      scriptLoad = undefined; // try again next time
+      script.remove();
+      reject(new Error("Turnstile failed to load"));
+    };
+    document.head.append(script);
+  });
+  return scriptLoad;
+}
+
+// The pages with a security check: login, signup, forgot password, and shop pages (checkout).
+export const needsTurnstile = (path: string) => /^\/(login|signup|forgot-password)\/?$|^\/s\/[^/]+/.test(path);
+
+export function preloadTurnstile(path: string) {
+  if (SITE_KEY && needsTurnstile(path)) loadTurnstile().catch(() => {}); // the widget shows the problem
+}

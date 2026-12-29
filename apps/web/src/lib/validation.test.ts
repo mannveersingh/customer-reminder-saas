@@ -6,6 +6,7 @@ import {
   fieldErrors,
   mobileSchema,
   orderCustomerSchema,
+  orderUtrSchema,
   signupSchema,
   slugSchema,
   slugify,
@@ -91,6 +92,26 @@ describe("public order form", () => {
     expect(order("Ramesh", "a".repeat(500)).success).toBe(true);
     expect(order("Ramesh", "a".repeat(501)).success).toBe(false);
   });
+});
+
+describe("order email and UTR", () => {
+  const email = (value?: string) => orderCustomerSchema.safeParse({ name: "Ramesh", phone: "9876543210", address: "", email: value });
+
+  it("takes an order with, without and with an empty email", () => {
+    expect(email(" Ramesh@Example.com ").data?.email).toBe("ramesh@example.com");
+    expect(email("").data?.email).toBe("");
+    expect(email(undefined).success).toBe(true);
+    expect(email("ramesh@").success).toBe(false);
+  });
+
+  it.each([
+    ["4123 4567 8901", "412345678901"],
+    ["sbin0n2026123456789", "SBIN0N2026123456789"],
+  ])("takes the UTR %s", (typed, stored) => expect(orderUtrSchema.parse(typed)).toBe(stored));
+
+  it.each(["", "12345678901", "1".repeat(23), "4123-4567-8901", "ABCDEFGHIJKL"])("refuses the UTR %j", (typed) =>
+    expect(orderUtrSchema.safeParse(typed).success).toBe(false),
+  );
 });
 
 describe("UPI ID", () => {

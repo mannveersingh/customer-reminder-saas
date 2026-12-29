@@ -5,3 +5,6 @@ SUPABASE_SERVICE_ROLE_KEY=your-supabase-secret-key
 # Local testing: Cloudflare's test secret 1x0000000000000000000000000000000AA always passes.
 TURNSTILE_SECRET_KEY=your-turnstile-secret-key
 ALLOWED_ORIGINS=http://localhost:5173
+# Order emails through Brevo (docs/SETUP.md, section 4.5). Both empty: no emails are sent.
+BREVO_API_KEY=
+EMAIL_FROM=

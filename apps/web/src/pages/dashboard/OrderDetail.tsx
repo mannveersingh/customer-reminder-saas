@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useConfirm } from "../../components/Confirm";
+import PaymentReview from "../../components/PaymentReview";
 import { useToast } from "../../components/Toast";
 import { Alert, Badge, Button, buttonClass, Card, Heading, Loading, PageError, TextField } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { formatTime, todayIST } from "../../lib/dates";
 import { dbErrorMessage } from "../../lib/errors";
 import { formatPaise, paiseToInput } from "../../lib/money";
-import { getOrder, ORDER_STATUSES, orderCode, PAYMENT_LABELS, type Order, type OrderStatus } from "../../lib/orders";
+import { emailCustomer, getOrder, ORDER_STATUSES, orderCode, paymentBadge, type Order, type OrderStatus } from "../../lib/orders";
 import { supabase } from "../../lib/supabase";
 import { useLoad } from "../../lib/useLoad";
 import { amountSchema, formatPhone } from "../../lib/validation";
@@ -57,6 +58,7 @@ export default function OrderDetail() {
     setBusy(false);
     if (error) return setError(dbErrorMessage(error));
     page.setData({ ...page.data!, order: { ...order, status } });
+    void emailCustomer(order.id, "status");
     toast(`Order #${code}: ${ORDER_STATUSES.find((s) => s.id === status)?.label}.`);
   }
 
@@ -71,7 +73,7 @@ export default function OrderDetail() {
       <p className="mb-2 text-base text-gray-600">{formatTime(order.created_at)}</p>
       <div className="mb-5 flex flex-wrap gap-2">
         <StatusBadge status={order.status} />
-        <Badge tone={order.payment_status === "paid" ? "green" : "gray"}>{PAYMENT_LABELS[order.payment_status]}</Badge>
+        <Badge tone={paymentBadge(order).tone}>{paymentBadge(order).text}</Badge>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
 
@@ -86,6 +88,7 @@ export default function OrderDetail() {
           )}
         </p>
         <p className="text-base text-gray-700">{formatPhone(order.customer_phone)}</p>
+        {order.customer_email && <p className="text-base break-all text-gray-700">{order.customer_email}</p>}
         {order.customer_address && <p className="mt-1 text-base whitespace-pre-line text-gray-700">{order.customer_address}</p>}
         {!order.customer_id && <p className="mt-1 text-sm text-gray-600">Not in your customers list.</p>}
         <div className="mt-3 grid grid-cols-2 gap-2">
@@ -232,6 +235,17 @@ function PaymentCard({ order, paid, due, onSaved, onLocalStatus }: PaymentProps)
         ) : null}
       </p>
       {error && <Alert tone="error">{error}</Alert>}
+
+      {order.payment_claim === "payment_claimed" && (
+        <div className="mb-4">
+          <PaymentReview order={order} onDone={onSaved} />
+        </div>
+      )}
+      {order.payment_claim !== "payment_claimed" && order.payment_utr && (
+        <p className="mb-3 text-sm break-all text-gray-700">
+          UTR {order.payment_utr}: {order.payment_claim === "verified" ? "verified" : "rejected. Customer naya UTR bhej sakta hai; unhe WhatsApp par bata do."}
+        </p>
+      )}
 
       {!order.customer_id ? (
         <>

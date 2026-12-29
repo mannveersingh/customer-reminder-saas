@@ -10,7 +10,7 @@ All services below have free tiers. Never paste real keys into git, chat, or cod
    - **Project URL** (used as `SUPABASE_URL` / `VITE_SUPABASE_URL`)
    - **publishable** key `sb_publishable_...` or the legacy **anon** key (used as `VITE_SUPABASE_ANON_KEY`, safe for the browser)
    - **secret** key `sb_secret_...` or the legacy **service_role** key (used as `SUPABASE_SERVICE_ROLE_KEY`, **secret**, Worker only). Supabase retires the legacy keys in early 2027, so prefer the new ones.
-3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules; `0006` creates the private `plan-payment-proofs` bucket for payment screenshots; `0007` adds the fixes from the security audit (`docs/SECURITY-AUDIT.md`).
+3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql`, `0008_email_notifications.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules; `0006` creates the private `plan-payment-proofs` bucket for payment screenshots; `0007` adds the fixes from the security audit (`docs/SECURITY-AUDIT.md`); `0008` adds order emails and the UPI payment check.
 4. Auth settings:
    - [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration): set **Site URL** to `http://localhost:5173` while developing (your Pages URL later). Add `http://localhost:5173/**` to **Redirect URLs**, and later `https://your-pages-domain/**`. Confirmation and password reset emails link back to these.
    - [Email provider](https://supabase.com/dashboard/project/_/auth/providers?provider=Email): set **Minimum password length** to 8, so the server enforces the same rule as the app, and **Password requirements** to **Letters and digits**. Keep **Confirm email** on for real users: it also stops signup from telling strangers which emails have an account. For quick local testing you can turn it off on a test project; signup then logs in straight away.
@@ -42,6 +42,8 @@ Repo: https://github.com/mannveersingh/customer-reminder-saas
 | `SUPABASE_SERVICE_ROLE_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Never in frontend or git |
 | `TURNSTILE_SECRET_KEY` | `apps/api/.dev.vars`, Worker secret, Supabase CAPTCHA setting | **Yes** | Never in frontend or git. Locally the test secret `1x0000000000000000000000000000000AA` |
 | `ALLOWED_ORIGINS` | `apps/api/.dev.vars`, Worker secret | No | Comma-separated, e.g. `https://customer-reminder-saas.pages.dev`. Empty = the API accepts no browser origin, so every shop order fails with "Order could not be sent" |
+| `BREVO_API_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Order emails (4.5). Empty = no emails; orders work as before |
+| `EMAIL_FROM` | `apps/api/.dev.vars`, Worker secret | No | The sender you verified in Brevo: `orders@example.in` or `Shop Orders <orders@example.in>` |
 | `CLOUDFLARE_API_TOKEN` | GitHub environment `production` secret | **Yes** | For the deploy workflow only |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub environment `production` secret | No | For the deploy workflow only |
 
@@ -83,6 +85,15 @@ With the test site key, login and signup also send a test token. That's fine whi
 2. The prices are `PLAN_PRICES` in `apps/web/src/config.ts`, in paise: Lite ₹499 a month or ₹4,999 a year, Pro ₹999 a month or ₹9,999 a year. The landing page, the Plans page, the Terms and the admin's amount check all read them, so change a price only there. The plan cards' feature lines are `PLAN_FEATURES` in `apps/web/src/lib/limits.ts`.
 3. Make yourself admin (SQL in `supabase/README.md`, section 2). Log in and open `/admin` (or **Settings > Open admin panel**).
 4. A shop pays by UPI and sends the UTR from **Plans**. Check the UTR and the amount in your bank or UPI app (the admin page flags an amount that isn't the plan price), then press **Verify** in `/admin`. The shop's plan switches on for 30 days (monthly) or 365 days (yearly).
+
+### Shop orders: UPI payment check
+A UPI QR sends money straight to the shop's account, so the app **can't know** whether it arrived. Nothing is ever marked verified automatically:
+
+1. After ordering, the customer pays with the QR or UPI ID and enters the UTR. The order shows **Payment check karo**, and the owner gets an email.
+2. The owner looks for that UTR and amount in their bank or UPI app, then presses **Verify** or **Reject** in **Orders**.
+3. Verify records the payment (udhaar stays right). Reject lets the customer enter a UTR again. One UTR can be used for only one order of a business.
+
+Later: a payment gateway such as Razorpay can verify by itself. Its webhook tells the Worker about each payment, and the Worker would check the webhook's signature and set the order to verified. Until then, the shop checks by hand.
 
 ### Landing page and legal pages
 - The landing page (`/`), `/privacy` and `/terms` load without Supabase code, so they open fast. The page title, description and link-preview tags are written into `index.html` at build time from `APP_NAME`, `APP_TAGLINE` and `APP_DESCRIPTION` in `apps/web/src/config.ts`.
@@ -179,14 +190,38 @@ Each command asks for the value. Paste it at the prompt, never on the command li
   No line back means `ALLOWED_ORIGINS` doesn't list that address. The Worker's logs then show `cors_refused` with `allowed: 0` when the setting is empty.
 - Secrets apply at once; no redeploy is needed. Deploys from GitHub keep them. `npx wrangler secret list` shows the names, never the values.
 
-### 4.5 Supabase Auth URLs
+### 4.5 Order emails (Brevo)
+1. Sign up at https://www.brevo.com (the free plan sends 300 emails a day for the whole account).
+2. **Senders, Domains & Dedicated IPs > Senders > Add a sender**: your email address, then confirm it with the code or link Brevo sends. Best is an address on your own domain, with the domain authenticated in Brevo (SPF/DKIM). A Gmail address works for testing, but its emails often land in Spam.
+3. **SMTP & API > API Keys > Generate a new API key**. Copy it once. It is a secret. (The SMTP key is a different thing.)
+4. **Security > Authorized IPs**: turn off blocking of unknown IP addresses for API keys. Cloudflare Workers have no fixed IP address, so with blocking on, Brevo refuses the emails.
+5. Run `supabase/migrations/0008_email_notifications.sql` in the Supabase SQL editor **before** deploying this version.
+6. From `apps/api`:
+   ```bash
+   npx wrangler secret put BREVO_API_KEY
+   npx wrangler secret put EMAIL_FROM
+   ```
+
+| Email | To | When |
+| --- | --- | --- |
+| Naya order | Owner's login email | An order is placed |
+| Order mil gaya | Customer, if they gave an email | An order is placed |
+| Payment check karo | Owner | The customer sends a UTR |
+| Payment mil gaya | Customer | The owner presses Verify |
+| Confirmed / delivered / cancelled | Customer | The owner changes the status (each once per order) |
+
+**Test it end to end:** place an order on `/s/<your-link>` with your own second email address, enter any 12-digit UTR, then press Verify in **Orders** and change the status. Check both inboxes, and Spam. In the SQL editor, `select kind, recipient_masked, status, created_at from public.notification_log order by created_at desc limit 20;` shows what happened. For the reason of a `failed` email, run `npx wrangler tail customer-reminder-api` and try again: `http_401` means a wrong key or a blocked IP address (step 4), `http_400` usually a sender that isn't verified. `email_not_configured` means a secret is missing.
+
+**Limits:** 200 emails a day per business and 290 for all businesses together (`apps/api/src/lib/notify.ts`), so the free plan is never exceeded. Above that, emails are skipped and logged, and orders still work. Supabase's login emails count too if you use the same Brevo account for its SMTP: lower the 290 then.
+
+### 4.6 Supabase Auth URLs
 In [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration):
 - **Site URL**: `https://<project>.pages.dev`
 - **Redirect URLs**: add `https://<project>.pages.dev/**`. Remove `http://localhost:5173/**` from the live project; develop against a second free project instead.
 
 Confirmation and password-reset emails link back to these addresses.
 
-### 4.6 Protect `main`
+### 4.7 Protect `main`
 GitHub repo, **Settings > Rules > Rulesets > New ruleset > New branch ruleset**:
 - Name `main`, enforcement **Active**, target branches **Include default branch**.
 - Turn on **Restrict deletions** and **Block force pushes**.
@@ -196,16 +231,16 @@ GitHub repo, **Settings > Rules > Rulesets > New ruleset > New branch ruleset**:
 
 After this, a direct `git push` to `main` is refused: push a branch, open a pull request, and merge it when CI is green. The merge deploys the Worker and the Pages site. Rulesets are free for public repositories; the older **Settings > Branches > Add branch protection rule** with the same options works too.
 
-### 4.7 Dependabot
+### 4.8 Dependabot
 `.github/dependabot.yml` opens update pull requests every Monday morning (India time) for npm packages and for the GitHub Actions used in the workflows. Minor and patch npm updates come as one pull request, and a new release waits 7 days before it is offered. CI runs on each one: merge it when it is green. Also, in the repo **Settings** under **Code security** (called **Advanced Security** on some accounts), turn on **Dependabot alerts** and **Dependabot security updates** (free).
 
-### 4.8 Check that it's live
+### 4.9 Check that it's live
 1. **Actions** tab: CI green on your push, Deploy API green on `main`.
 2. `https://customer-reminder-api.<your-subdomain>.workers.dev/health` answers `{"ok":true}`.
 3. `https://<project>.pages.dev` shows the landing page. Sign up, log in, add a product, then open `/s/<your-link>` on your phone and place a test order.
 4. Headers: `curl -sI https://<project>.pages.dev/dashboard` shows `content-security-policy` with your Supabase and Worker addresses.
 
-### 4.9 Custom domain (later)
+### 4.10 Custom domain (later)
 When the brand and domain are final (say `example.in`):
 1. Add the domain to Cloudflare (free plan) and change the nameservers at your registrar.
 2. Pages project, **Custom domains > Set up a custom domain**: `app.example.in` (or the bare domain). Cloudflare adds the DNS record.

@@ -1,40 +1,9 @@
 import { useEffect, useRef, useState, type RefObject, type ReactNode } from "react";
+import { loadTurnstile, SITE_KEY, type TurnstileApi } from "../lib/turnstileScript";
 import { Alert } from "./ui";
 
-const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
 // Without a site key the forms work in local dev (npm run dev:web), never in a production build.
 const DEV_WITHOUT_KEY = !SITE_KEY && import.meta.env.DEV;
-
-type TurnstileApi = {
-  render: (container: HTMLElement, options: Record<string, unknown>) => string;
-  reset: (widgetId: string) => void;
-  remove: (widgetId: string) => void;
-};
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-  }
-}
-
-let scriptLoad: Promise<TurnstileApi> | undefined;
-
-// Loads Cloudflare's script once, only on pages that need it.
-function loadTurnstile(): Promise<TurnstileApi> {
-  scriptLoad ??= new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile missing")));
-    script.onerror = () => {
-      scriptLoad = undefined; // try again next time
-      script.remove();
-      reject(new Error("Turnstile failed to load"));
-    };
-    document.head.append(script);
-  });
-  return scriptLoad;
-}
 
 // verifying: checking, no token yet. ready: a fresh token, good for one request.
 // retrying: the check failed or its token expired; a new check starts in a moment.
@@ -45,6 +14,8 @@ type WidgetControl = { reset: () => void };
 
 // A failed check can take 10 seconds or more, so retry twice, then let the visitor decide.
 const AUTO_RETRIES = 2;
+// After this long without a token, say that it is slow and offer a retry.
+const SLOW_MS = 10_000;
 
 // One Turnstile widget, rendered once for the life of the form (the same for login, signup and
 // shop orders). A failed or expired check is retried on this same widget with turnstile.reset(),
@@ -131,8 +102,19 @@ export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase") {
   const [round, setRound] = useState(0);
   const control = useRef<WidgetControl | null>(null);
 
+  const checking = SITE_KEY !== "" && (state.status === "verifying" || state.status === "retrying");
+  const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0); // counts retries by hand, to start the 10 seconds again
+  useEffect(() => {
+    setSlow(false);
+    if (!checking) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [checking, attempt]);
+
   // A new check on the same widget; a new widget only if Cloudflare's script never loaded.
   function freshCheck() {
+    setAttempt((n) => n + 1);
     if (control.current) return control.current.reset();
     setState({ status: "verifying", token: null });
     setRound((r) => r + 1);
@@ -148,6 +130,14 @@ export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase") {
           <p role="status" className="mt-2 text-base font-medium text-amber-900">
             Security check phir se ho raha hai, ek second ruko.
           </p>
+        )}
+        {checking && slow && (
+          <div role="status" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base text-amber-900">
+            <p>Thoda time lag raha hai, page band mat karo. Upar box dikhe to us par tick karo.</p>
+            <button type="button" onClick={freshCheck} className="mt-2 min-h-11 font-semibold text-accent underline">
+              Retry
+            </button>
+          </div>
         )}
         {state.status === "failed" && (
           <div role="alert" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base text-amber-900">
@@ -186,9 +176,16 @@ export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase") {
     blocker = "The security check is not set up.";
   }
 
+  // The submit button's text while the form can't be sent yet; null when it can. Forms turn
+  // the button off for as long as this is set.
+  let waitText: string | null = null;
+  if (checking) waitText = "Security check ho raha hai…";
+  else if (blocker) waitText = "Security check baaki hai";
+
   return {
     widget,
     blocker,
+    waitText,
     token: state.token ?? undefined,
     // Without a site key there is no widget, so nothing is verifying.
     status: SITE_KEY ? state.status : ("failed" as CaptchaStatus),

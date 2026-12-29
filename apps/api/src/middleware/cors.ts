@@ -4,7 +4,8 @@ import { allowedOrigins, originOf } from "../lib/origins";
 import type { AppEnv } from "../types";
 
 // Strict CORS: only origins listed in ALLOWED_ORIGINS get CORS headers, and only for what
-// the shop page uses: GET /health and POST /public/orders with a JSON body. No cookies.
+// the web app uses: GET, and POST with a JSON body. Only the dashboard's /owner/ requests may
+// carry a login token. No cookies.
 export const strictCors: MiddlewareHandler<AppEnv> = (c, next) => {
   const allowed = allowedOrigins(c.env.ALLOWED_ORIGINS);
 
@@ -19,7 +20,7 @@ export const strictCors: MiddlewareHandler<AppEnv> = (c, next) => {
       return null;
     },
     allowMethods: ["GET", "POST", "OPTIONS"],
-    allowHeaders: ["Content-Type"],
+    allowHeaders: c.req.path.startsWith("/owner/") ? ["Content-Type", "Authorization"] : ["Content-Type"],
     maxAge: 600,
   })(c, next);
 };

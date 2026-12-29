@@ -240,6 +240,13 @@ export const utrSchema = z
   .transform((v) => v.replace(/\s+/g, ""))
   .pipe(z.string().regex(/^\d{12}$/, "Enter the 12-digit UTR / UPI Ref No. from your UPI app"));
 
+// The UTR a customer sends for a shop order. Some banks show longer ones with letters. The
+// Worker and the database (0008) check the same.
+export const orderUtrSchema = z
+  .string()
+  .transform((v) => v.replace(/\s+/g, "").toUpperCase())
+  .pipe(z.string().regex(/^(?=.*\d)[A-Z0-9]{12,22}$/, "Sahi UTR daalo: 12 se 22 number ya letter, UPI app mein payment ki details mein milega"));
+
 export const cancelReasonSchema = z
   .string()
   .trim()
@@ -261,6 +268,13 @@ export const orderCustomerSchema = z.object({
     ),
   phone: mobileSchema,
   address: z.string().transform(oneLine).pipe(z.string().max(500, "Address is too long (max 500 letters)")),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254, "Email is too long")
+    .refine((v) => v === "" || z.email().safeParse(v).success, "Sahi email daalo, ya khali chhod do")
+    .optional(),
 });
 
 export const paymentSchema = z

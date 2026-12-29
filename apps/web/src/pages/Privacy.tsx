@@ -9,7 +9,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="28 December 2026"
+      updated="29 December 2026"
       summary={
         <>
           <strong>Short mein:</strong> aapke customers ka data aapka hai. Hum use kabhi bechte ya share nahi karte. Reminder sirf aapke
@@ -45,7 +45,8 @@ export default function Privacy() {
           and their orders, jobs, machines, reminders, payments and udhaar.
         </li>
         <li>
-          <strong>Public orders:</strong> the name, mobile number, address or note and items a customer enters when ordering from a
+          <strong>Public orders:</strong> the name, mobile number, address or note, email (optional), UTR (if they pay by UPI)
+          and items a customer enters when ordering from a
           shop&apos;s page. The order goes to that shop.
         </li>
         <li>
@@ -93,6 +94,7 @@ export default function Privacy() {
       <ul>
         <li>Supabase: database, login and file storage.</li>
         <li>Cloudflare: website hosting, the order service and the security check.</li>
+        <li>Brevo: sending emails about orders and payments to the shop and, if they gave an email address, to the customer.</li>
       </ul>
       <p>
         They may store or process data in data centres in or outside India, as the DPDP Act allows. When you send a reminder, the

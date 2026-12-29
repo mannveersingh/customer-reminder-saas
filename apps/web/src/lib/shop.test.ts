@@ -2,9 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sniffImageType } from "./images";
 import { paiseToInput } from "./money";
-import { ORDER_LIMITS, orderCode } from "./orders";
+import { ORDER_LIMITS, orderCode, paymentBadge } from "./orders";
 import { PRODUCT_LIMITS, thumbPath, uploadErrorMessage } from "./products";
-import { forgetRequest, ORDER_MESSAGES, placeOrder, requestIdFor, whatsappFallback, type ShopBusiness } from "./shop";
+import { forgetRequest, ORDER_MESSAGES, placeOrder, requestIdFor, savedOrder, saveOrder, sendUtr, whatsappFallback, type PlacedOrder, type ShopBusiness } from "./shop";
+import { needsTurnstile } from "./turnstileScript";
 import { uuid } from "./uuid";
 
 // A tiny in-memory localStorage for these tests.
@@ -104,6 +105,47 @@ describe("plan limits", () => {
     const orders = sql.match(/when 'orders'\s+then case v_plan when 'free' then (\d+) end/)!;
     expect(PRODUCT_LIMITS).toEqual({ free: Number(products[1]), lite: Number(products[2]), pro: null });
     expect(ORDER_LIMITS).toEqual({ free: Number(orders[1]), lite: null, pro: null });
+  });
+});
+
+describe("UPI payment check", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows the owner one clear badge", () => {
+    const text = (payment_claim: "unpaid" | "payment_claimed" | "verified" | "rejected", payment_status: "pending" | "paid" | "partial") =>
+      paymentBadge({ payment_claim, payment_status }).text;
+    expect(text("unpaid", "pending")).toBe("Unpaid");
+    expect(text("payment_claimed", "pending")).toBe("Payment check karo");
+    expect(text("verified", "paid")).toBe("Verified");
+    expect(text("rejected", "pending")).toBe("Rejected");
+    expect(text("rejected", "paid")).toBe("Paid"); // paid in cash after all
+  });
+
+  it("shows the server's reason when a UTR is refused, and blames the internet only without an answer", async () => {
+    const used = "Ye UTR pehle hi kisi aur order ke liye use ho chuka hai. Sahi UTR daalo.";
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ error: used, code: "utr_used" }, { status: 409 }));
+    expect(await sendUtr("id", "412345678901")).toEqual({ error: used });
+    fetchMock.mockResolvedValue(Response.json({ payment: "payment_claimed" }));
+    expect(await sendUtr("id", "412345678901")).toEqual({ state: "payment_claimed" });
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    expect(await sendUtr("id", "412345678901")).toEqual({ error: expect.stringMatching(/internet/i) });
+  });
+
+  it("keeps the order page longer once a UTR was sent", () => {
+    const placed = { order: { id: "1" } } as PlacedOrder;
+    const later = Date.now() + 5 * 3_600_000;
+    saveOrder("a", placed);
+    saveOrder("b", { ...placed, claimed: true });
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    expect(savedOrder("a")).toBeNull();
+    expect(savedOrder("b")).not.toBeNull();
+  });
+});
+
+describe("security check script", () => {
+  it("starts early only on pages that need it", () => {
+    for (const path of ["/login", "/signup/", "/forgot-password", "/s/sharma-kirana"]) expect(needsTurnstile(path)).toBe(true);
+    for (const path of ["/", "/s", "/s/", "/dashboard", "/privacy", "/signups"]) expect(needsTurnstile(path)).toBe(false);
   });
 });
 

@@ -27,3 +27,19 @@ export async function callFunction<T>(
   if (!res.ok) return { data: null, error: (body ?? {}) as DbError };
   return { data: body as T, error: null };
 }
+
+// The logged-in user behind an "Authorization: Bearer ..." header, checked by Supabase Auth.
+// Null if there is no token or it is not valid (any more).
+export async function userId(env: Bindings, authorization: string | undefined): Promise<string | null> {
+  if (!authorization || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization)) return null;
+  try {
+    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: authorization },
+    });
+    if (!res.ok) return null;
+    const user = (await res.json()) as { id?: unknown };
+    return typeof user.id === "string" ? user.id : null;
+  } catch {
+    return null;
+  }
+}

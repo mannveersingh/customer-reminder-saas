@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { log } from "../lib/log";
+import { inBackground, notify } from "../lib/notify";
 import { allowedHosts } from "../lib/origins";
 import { parseJson } from "../lib/validate";
 import { callFunction, type DbError } from "../lib/supabase";
@@ -9,12 +11,6 @@ import { verifyTurnstile } from "../lib/turnstile";
 import { upiLink, whatsappLink, type PlacedOrder } from "../lib/orderText";
 import { clientIp, createLimiter } from "../middleware/rateLimit";
 import type { AppEnv } from "../types";
-
-// Logs carry only an event name and non-personal facts. Never a name, phone,
-// address, IP address or request body.
-function log(event: string, facts: Record<string, string | number> = {}) {
-  console.log(JSON.stringify({ event, ...facts }));
-}
 
 // Same rules as the shop page's form (apps/web/src/lib/validation.ts). The name and address
 // end up in WhatsApp messages, so they are cleaned to one line and the name is a name only.
@@ -33,6 +29,8 @@ const orderSchema = z.object({
     name: z.string().transform(oneLine).pipe(z.string().min(1).max(100).regex(PERSON_NAME)),
     phone: z.string().regex(/^[6-9]\d{9}$/),
     address: z.string().default("").transform(oneLine).pipe(z.string().max(500)),
+    // Optional. Only for emails about this order.
+    email: z.string().trim().toLowerCase().pipe(z.union([z.literal(""), z.email().max(254)])).default(""),
   }),
   turnstile_token: z.string().min(1).max(2048),
 });
@@ -49,6 +47,12 @@ const DB_ERRORS: Record<string, { status: 400 | 404 | 409 | 429; error: string }
     status: 409,
     error: "This shop can't take more online orders this month. Please call or WhatsApp the shop.",
   },
+  // From claim_order_payment() (0008_email_notifications.sql).
+  order_not_found: { status: 404, error: "Ye order nahi mila." },
+  order_cancelled: { status: 409, error: "Ye order cancel ho chuka hai. Dukaan se baat karo." },
+  already_paid: { status: 409, error: "Is order ka payment pehle hi mil chuka hai." },
+  already_claimed: { status: 409, error: "Is order ka UTR pehle hi bheja ja chuka hai. Dukaan check kar rahi hai." },
+  utr_used: { status: 409, error: "Ye UTR pehle hi kisi aur order ke liye use ho chuka hai. Sahi UTR daalo." },
   // The request id belongs to an order from another phone. The shop page then uses a new id.
   request_reused: { status: 409, error: "Could not place the order. Please try again." },
 };
@@ -111,6 +115,7 @@ publicOrders.post(
       p_name: input.customer.name,
       p_phone: input.customer.phone,
       p_address: input.customer.address,
+      ...(input.customer.email && { p_email: input.customer.email }),
     });
 
     if (error) {
@@ -123,6 +128,7 @@ publicOrders.post(
     }
 
     log("order_created", { order: data.code, lines: data.items.length });
+    inBackground(c, notify(c.env, data.order_id, () => ["order_placed_owner", "order_placed_customer"]));
     return c.json(
       {
         order: {
@@ -139,3 +145,54 @@ publicOrders.post(
     );
   },
 );
+
+// ---- UPI payment check ----
+// The order id is a random uuid that only the customer's phone and the shop have, so it works
+// as the key to the order here. Nothing is paid or verified by these requests: the shop checks
+// its bank or UPI app and decides in the dashboard.
+
+const perIpClaims = createLimiter({ limit: 10, windowMs: 10 * 60_000 });
+
+// 12 digits in UPI apps; some banks show up to 22 letters and digits. Same rule as the shop
+// page (orderUtrSchema in apps/web/src/lib/validation.ts) and the database (0008).
+const claimSchema = z.object({
+  utr: z
+    .string()
+    .max(60)
+    .transform((v) => v.replace(/\s+/g, "").toUpperCase())
+    .pipe(z.string().regex(/^(?=.*\d)[A-Z0-9]{12,22}$/)),
+});
+
+// "I have paid": saves the UTR and asks the shop to check.
+publicOrders.post("/:id/payment", bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: "Request is too large." }, 413) }), async (c) => {
+  const wait = perIpClaims(clientIp(c.req.header("CF-Connecting-IP")));
+  if (wait) {
+    c.header("Retry-After", String(wait));
+    return c.json({ error: "Bahut baar try ho gaya. Thodi der baad phir try karo." }, 429);
+  }
+  const id = z.uuid().safeParse(c.req.param("id"));
+  if (!id.success) return c.json({ error: DB_ERRORS.order_not_found.error, code: "order_not_found" }, 404);
+  const { utr } = await parseJson(c, claimSchema);
+
+  const { data, error } = await callFunction<{ payment: string; changed: boolean }>(c.env, "claim_order_payment", { p_order_id: id.data, p_utr: utr });
+  if (error) {
+    const known = error.code === "P0001" && error.message ? DB_ERRORS[error.message] : undefined;
+    log("payment_claim_rejected", { reason: known ? String(error.message) : `db_${error.code ?? "unknown"}` });
+    if (!known) return c.json({ error: "UTR save nahi hua. Phir try karo." }, 502);
+    return c.json({ error: known.error, code: error.message! }, known.status);
+  }
+  if (data.changed) {
+    log("payment_claimed");
+    inBackground(c, notify(c.env, id.data, () => ["payment_claimed"]));
+  }
+  return c.json({ payment: data.payment });
+});
+
+// The payment state only, for the customer's order page. No UTR and no personal data.
+publicOrders.get("/:id/payment", async (c) => {
+  const id = z.uuid().safeParse(c.req.param("id"));
+  const result = id.success ? await callFunction<string | null>(c.env, "public_order_payment", { p_order_id: id.data }) : null;
+  if (result?.error) return c.json({ error: "Could not check the payment. Please try again." }, 502);
+  if (!result?.data) return c.json({ error: DB_ERRORS.order_not_found.error, code: "order_not_found" }, 404);
+  return c.json({ payment: result.data });
+});

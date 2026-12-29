@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CopyLink } from "../../components/BusinessFields";
+import PaymentReview from "../../components/PaymentReview";
 import { Alert, Badge, Button, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { effectivePlan, publicLink, useCurrentBusiness } from "../../lib/business";
 import { formatTime, todayIST } from "../../lib/dates";
@@ -11,7 +12,7 @@ import {
   ORDER_STATUSES,
   orderCode,
   ordersThisMonth,
-  PAYMENT_LABELS,
+  paymentBadge,
   type OrderStatus,
 } from "../../lib/orders";
 import { SECTIONS } from "../../lib/sections";
@@ -106,9 +107,14 @@ export default function Orders() {
                   </span>
                   <span className="mt-2 flex flex-wrap gap-2">
                     <StatusBadge status={o.status} />
-                    <Badge tone={o.payment_status === "paid" ? "green" : "gray"}>{PAYMENT_LABELS[o.payment_status]}</Badge>
+                    <Badge tone={paymentBadge(o).tone}>{paymentBadge(o).text}</Badge>
                   </span>
                 </Link>
+                {o.payment_claim === "payment_claimed" && (
+                  <div className="px-4 pb-4">
+                    <PaymentReview order={o} onDone={list.reload} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
