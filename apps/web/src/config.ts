@@ -12,7 +12,7 @@ export const SITE_URL = "https://linkifykart.com";
 // No brand name in these: the build adds APP_NAME (see vite.config.ts).
 export const APP_TAGLINE = "Customer wapas, baar baar";
 export const APP_DESCRIPTION =
-  "Due reminders, order link aur udhaar hisaab: dukaan aur service business ke liye sab ek jagah. One-tap WhatsApp reminders. Free plan se shuru karo.";
+  "Apni dukaan ka order link banao, WhatsApp par bhejo, reminder se customer wapas lao. Udhaar hisaab bhi. Paisa seedha aapke bank mein. Free plan se shuru karo.";
 
 // vite.config.ts also reads this file, outside Vite, where import.meta.env is not set.
 const env: Partial<ImportMetaEnv> = import.meta.env ?? {};
