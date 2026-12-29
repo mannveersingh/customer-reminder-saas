@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { APP_NAME, APP_TAGLINE } from "../config";
-import { HTML_META, pageTitle } from "./meta";
+import { pageTitle } from "./meta";
 import { hasSavedSession } from "./savedSession";
 import { demoWhatsappLink } from "./site";
 
@@ -25,8 +25,6 @@ describe("landing page helpers", () => {
   it("titles pages from the app name", () => {
     expect(pageTitle()).toBe(`${APP_NAME} | ${APP_TAGLINE}`);
     expect(pageTitle("Privacy Policy")).toBe(`Privacy Policy | ${APP_NAME}`);
-    expect(HTML_META["%APP_TITLE%"]).toBe(pageTitle());
-    expect(HTML_META["%APP_NAME%"]).toBe(APP_NAME);
   });
 
   it("spots a saved login without loading Supabase", () => {

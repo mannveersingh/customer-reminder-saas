@@ -1,13 +1,24 @@
 # Security headers for every page, served by Cloudflare Pages.
 # The build fills in the two origins in the CSP from VITE_SUPABASE_URL and VITE_API_URL (see
 # vite.config.ts). So the browser may load from and talk to only this site, this app's Supabase
-# project, its order API Worker and Cloudflare Turnstile.
+# project, its order API Worker and Cloudflare Turnstile. src/edge/worker.ts sends the /s/* rule too.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: %SUPABASE_ORIGIN%; connect-src 'self' %SUPABASE_ORIGIN% %API_ORIGIN%; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Shop pages may also open Razorpay's payment window, if the shop has connected it. The rest of
+# the site, above all the dashboard, never loads anything from there. The app schemes are for
+# UPI apps that the payment window opens.
+/s/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://checkout.razorpay.com https://cdn.razorpay.com; style-src 'self'; img-src 'self' data: blob: https://cdn.razorpay.com %SUPABASE_ORIGIN%; connect-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com %SUPABASE_ORIGIN% %API_ORIGIN%; frame-src https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com upi: tez: phonepe: paytmmp: credpay: bhim: intent:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# The browser must always see the newest service worker, or updates would come late.
+/sw.js
+  Cache-Control: no-cache
 
 # Vite puts a content hash in these file names, so phones may keep them for a year.
 /assets/*

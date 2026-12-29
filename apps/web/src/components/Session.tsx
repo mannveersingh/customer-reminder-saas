@@ -14,9 +14,9 @@ export function LogoutButton() {
 export function LoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <Screen>
-      <Alert tone="error">Could not load your business. Please check your internet and try again.</Alert>
+      <Alert tone="error">Aapki dukaan ki jaankari nahi khuli. Internet check karo aur phir try karo.</Alert>
       <div className="space-y-3">
-        <Button onClick={onRetry}>Try again</Button>
+        <Button onClick={onRetry}>Phir try karo</Button>
         <Button variant="secondary" onClick={logout}>
           Logout
         </Button>

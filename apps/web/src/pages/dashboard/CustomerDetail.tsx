@@ -127,9 +127,9 @@ export default function CustomerDetail() {
   if (!page.data) {
     return (
       <>
-        <Heading title="Customer not found" hint="Ye customer nahi mila." />
+        <Heading title="Customer nahi mila" hint="Ye customer nahi mila." />
         <Link to="/dashboard/customers" className="font-medium text-accent underline">
-          Back to customers
+          Customers par jao
         </Link>
       </>
     );
@@ -173,18 +173,18 @@ export default function CustomerDetail() {
           <Stat label="Next service" value={dueLabel(firstService, today)} alert={firstService < today} />
         )}
       </dl>
-      <p className="mb-5 text-sm text-gray-600">Udhaar = delivered orders + done jobs − payments received.</p>
+      <p className="mb-5 text-sm text-gray-600">Udhaar = deliver hue orders + poore hue jobs − mila hua payment.</p>
 
       <div className="mb-3 grid grid-cols-2 gap-3">
         <Link to={`/dashboard/dues/new?customer=${customer.id}`} className={buttonClass("primary", "", "sm")}>
-          + Add due
+          + Reminder jodo
         </Link>
         <Link to={`/dashboard/payments/new?customer=${customer.id}`} className={buttonClass("secondary", "", "sm")}>
-          Record payment
+          Payment likho
         </Link>
       </div>
       <Link to={`/dashboard/customers/${customer.id}/edit`} className={buttonClass("secondary", "mb-8", "sm")}>
-        Edit customer
+        Customer badlo
       </Link>
 
       {service && (
@@ -192,7 +192,7 @@ export default function CustomerDetail() {
           <h2 className="mb-1 text-lg font-bold">Machines</h2>
           <p className="mb-3 text-sm text-gray-600">Customer ki machines aur agli service.</p>
           {assets.length === 0 ? (
-            <EmptyState title="No machines yet." hint="AC, RO ya koi bhi machine jodo, service reminder apne aap banega." />
+            <EmptyState title="Abhi koi machine nahi hai." hint="AC, RO ya koi bhi machine jodo, service reminder apne aap banega." />
           ) : (
             <ul className="divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200">
               {assets.map((a) => {
@@ -229,7 +229,7 @@ export default function CustomerDetail() {
             </ul>
           )}
           <Link to={`/dashboard/customers/${customer.id}/machines/new`} className={buttonClass("secondary", "mt-3")}>
-            + Add machine
+            + Machine jodo
           </Link>
         </section>
       )}
@@ -238,7 +238,7 @@ export default function CustomerDetail() {
         <section className="mb-8">
           <h2 className="mb-3 text-lg font-bold">Jobs</h2>
           {jobs.length === 0 ? (
-            <EmptyState title="No jobs yet." />
+            <EmptyState title="Abhi koi job nahi hai." />
           ) : (
             <ul className="space-y-3">
               {jobs.map((j) => (
@@ -262,10 +262,10 @@ export default function CustomerDetail() {
         </section>
       )}
 
-      <h2 className="mb-1 text-lg font-bold">Upcoming dues</h2>
-      <p className="mb-3 text-sm text-gray-600">Aane wale reminders.</p>
+      <h2 className="mb-1 text-lg font-bold">Aane wale reminders</h2>
+      <p className="mb-3 text-sm text-gray-600">Kis cheez ka reminder kab hai.</p>
       {dues.length === 0 ? (
-        <EmptyState title="No dues for this customer." />
+        <EmptyState title="Is customer ka koi reminder nahi hai." />
       ) : (
         <ul className="mb-8 space-y-3">
           {dues.map((d) => (

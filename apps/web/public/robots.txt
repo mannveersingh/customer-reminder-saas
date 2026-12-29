@@ -1,8 +1,0 @@
-# Public pages: the home page, /privacy, /terms and shop pages (/s/...).
-# The rest needs a login, so search engines have nothing to read there.
-User-agent: *
-Disallow: /dashboard
-Disallow: /admin
-Disallow: /onboarding
-Disallow: /bill/
-Disallow: /reset-password

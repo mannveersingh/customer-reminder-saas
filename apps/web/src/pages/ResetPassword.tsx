@@ -20,9 +20,9 @@ export default function ResetPassword() {
   if (done) {
     return (
       <Screen>
-        <Heading title="Password changed" hint="Naya password set ho gaya." />
+        <Heading title="Password badal gaya" hint="Naya password set ho gaya." />
         <Link to="/dashboard" className={buttonClass()}>
-          Go to dashboard
+          Dashboard kholo
         </Link>
       </Screen>
     );
@@ -32,9 +32,9 @@ export default function ResetPassword() {
     return (
       <Screen>
         <Heading title="Link expired" hint="Ye link ab kaam nahi karta. Naya link mangwao." />
-        <p className="mb-8 text-lg">This password reset link is not valid any more. Please ask for a new one.</p>
+        <p className="mb-8 text-lg">Ye link ab kaam nahi karta. Naya link mangao.</p>
         <Link to="/forgot-password" className={buttonClass()}>
-          Send a new link
+          Naya link bhejo
         </Link>
       </Screen>
     );
@@ -44,9 +44,9 @@ export default function ResetPassword() {
     return (
       <Screen>
         <Heading title="Change your password" hint="Email wale link se hi naya password banta hai." />
-        <p className="mb-8 text-lg">For your safety, a new password can be set only from the link in a password reset email.</p>
+        <p className="mb-8 text-lg">Suraksha ke liye naya password sirf email mein aaye link se set hota hai.</p>
         <Link to="/forgot-password" className={buttonClass()}>
-          Email me a reset link
+          Email par link bhejo
         </Link>
       </Screen>
     );
@@ -68,26 +68,26 @@ export default function ResetPassword() {
 
   return (
     <Screen>
-      <Heading title="Set a new password" hint="Naya password daalo." />
+      <Heading title="Naya password set karo" hint="Aisa password jo yaad rahe." />
       {formError && <Alert tone="error">{formError}</Alert>}
       <form onSubmit={onSubmit} noValidate>
         <TextField
-          label="New password"
+          label="Naya password"
           name="password"
           type="password"
           autoComplete="new-password"
-          hint="At least 8 characters."
+          hint="Kam se kam 8 akshar."
           error={errors.password}
         />
         <TextField
-          label="Confirm new password"
+          label="Password dobara likho"
           name="confirm"
           type="password"
           autoComplete="new-password"
           error={errors.confirm}
         />
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save password"}
+          {busy ? "Save ho raha hai…" : "Save password"}
         </Button>
       </form>
     </Screen>

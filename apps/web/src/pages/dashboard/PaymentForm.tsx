@@ -75,12 +75,12 @@ function PaymentForm({ initialCustomer, back }: { initialCustomer: Customer | nu
 
   return (
     <>
-      <Heading title="Record payment" hint="Customer se mila payment yahan likho." />
+      <Heading title="Payment likho" hint="Customer se mila payment yahan likho." />
       {formError && <Alert tone="error">{formError}</Alert>}
       <form onSubmit={onSubmit} noValidate>
         <CustomerPicker businessId={business.id} value={customer} onChange={setCustomer} error={errors.customer_id} />
         <TextField
-          label="Amount received"
+          label="Kitna mila?"
           prefix="₹"
           inputMode="decimal"
           value={values.amount}
@@ -129,7 +129,7 @@ function PaymentForm({ initialCustomer, back }: { initialCustomer: Customer | nu
           error={errors.note}
         />
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save payment"}
+          {busy ? "Save ho raha hai…" : "Save payment"}
         </Button>
       </form>
     </>

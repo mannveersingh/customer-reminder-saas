@@ -1,9 +1,12 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { confirmPayment } from "../lib/gateway";
 import { log } from "../lib/log";
 import { inBackground, notify } from "../lib/notify";
 import { allowedHosts } from "../lib/origins";
+import { capturedPayment, createRazorpayOrder } from "../lib/razorpay";
+import { decryptSecret, keySecretContext } from "../lib/secretBox";
 import { parseJson } from "../lib/validate";
 import { callFunction, type DbError } from "../lib/supabase";
 import { oneLine, PERSON_NAME } from "../lib/text";
@@ -38,15 +41,15 @@ const orderSchema = z.object({
 
 // Short codes raised by create_public_order() (newest version: 0007_security_fixes.sql).
 const DB_ERRORS: Record<string, { status: 400 | 404 | 409 | 429; error: string }> = {
-  shop_not_found: { status: 404, error: "This shop was not found." },
-  shop_closed: { status: 409, error: "This shop is closed right now. Please try again later." },
-  products_unavailable: { status: 409, error: "Some items are not available any more. They were taken out of your cart." },
-  bad_items: { status: 400, error: "Please check the items in your cart." },
-  total_too_large: { status: 400, error: "This order is too large. Please order fewer items." },
-  too_many_orders: { status: 429, error: "Too many orders from this number. Please try again in an hour." },
+  shop_not_found: { status: 404, error: "Ye dukaan nahi mili." },
+  shop_closed: { status: 409, error: "Dukaan abhi band hai. Thodi der baad try karo." },
+  products_unavailable: { status: 409, error: "Kuch saaman ab nahi mil raha. Use cart se hata diya hai." },
+  bad_items: { status: 400, error: "Cart ka saaman check karo." },
+  total_too_large: { status: 400, error: "Ye order bahut bada hai. Thoda kam saaman chuno." },
+  too_many_orders: { status: 429, error: "Is number se bahut orders aa gaye. Ek ghante baad try karo." },
   order_limit_reached: {
     status: 409,
-    error: "This shop can't take more online orders this month. Please call or WhatsApp the shop.",
+    error: "Dukaan is mahine aur online order nahi le sakti. Dukaan ko call ya WhatsApp karo.",
   },
   // From claim_order_payment() (0008_email_notifications.sql).
   order_not_found: { status: 404, error: "Ye order nahi mila." },
@@ -55,7 +58,7 @@ const DB_ERRORS: Record<string, { status: 400 | 404 | 409 | 429; error: string }
   already_claimed: { status: 409, error: "Is order ka UTR pehle hi bheja ja chuka hai. Dukaan check kar rahi hai." },
   utr_used: { status: 409, error: "Ye UTR pehle hi kisi aur order ke liye use ho chuka hai. Sahi UTR daalo." },
   // The request id belongs to an order from another phone. The shop page then uses a new id.
-  request_reused: { status: 409, error: "Could not place the order. Please try again." },
+  request_reused: { status: 409, error: "Order nahi ho paya. Phir try karo." },
 };
 
 function unavailableIds(error: DbError): string[] {
@@ -81,7 +84,7 @@ publicOrders.post(
     if (waitIp) {
       c.header("Retry-After", String(waitIp));
       log("order_rejected", { reason: "rate_limit_ip" });
-      return c.json({ error: "Too many orders from this network. Please try again later." }, 429);
+      return c.json({ error: "Is internet se bahut orders aa gaye. Thodi der baad try karo." }, 429);
     }
 
     const input = await parseJson(c, orderSchema);
@@ -122,14 +125,14 @@ publicOrders.post(
     if (error) {
       const known = error.code === "P0001" && error.message ? DB_ERRORS[error.message] : undefined;
       log("order_rejected", { reason: known ? String(error.message) : `db_${error.code ?? "unknown"}` });
-      if (!known) return c.json({ error: "Could not place the order. Please try again." }, 502);
+      if (!known) return c.json({ error: "Order nahi ho paya. Phir try karo." }, 502);
       const body: { error: string; code: string; unavailable?: string[] } = { error: known.error, code: error.message! };
       if (error.message === "products_unavailable") body.unavailable = unavailableIds(error);
       return c.json(body, known.status);
     }
 
     log("order_created", { order: data.code, lines: data.items.length });
-    inBackground(c, notify(c.env, data.order_id, () => ["order_placed_owner", "order_placed_customer"], { slug: input.slug }));
+    inBackground(c, notify(c.env, data.order_id, () => ["order_placed_owner", "order_placed_customer"]));
     return c.json(
       {
         order: {
@@ -193,9 +196,102 @@ publicOrders.post("/:id/payment", bodyLimit({ maxSize: 1024, onError: (c) => c.j
 publicOrders.get("/:id/payment", async (c) => {
   const id = z.uuid().safeParse(c.req.param("id"));
   const result = id.success ? await callFunction<string | null>(c.env, "public_order_payment", { p_order_id: id.data }) : null;
-  if (result?.error) return c.json({ error: "Could not check the payment. Please try again." }, 502);
+  if (result?.error) return c.json({ error: "Payment check nahi hua. Phir try karo." }, 502);
   if (!result?.data) return c.json({ error: DB_ERRORS.order_not_found.error, code: "order_not_found" }, 404);
   return c.json({ payment: result.data });
+});
+
+// ---- Online payment (UPI / card) with the shop's own Razorpay account ----
+// The customer pays Razorpay in its own window. "Paid" is only ever saved from Razorpay's own
+// word: its signed webhook, or its answer when we ask it here with the shop's keys. What the
+// customer's browser says is never believed.
+
+const perIpOnline = createLimiter({ limit: 30, windowMs: 10 * 60_000 });
+
+// gateway_for_order() in supabase/migrations/0009_brand_product.sql
+type OnlineOrder = {
+  business_id: string;
+  business_name: string;
+  code: string;
+  key_id: string;
+  key_secret_enc: string;
+  test: boolean;
+  due_paise: number;
+  blocked: "already_paid" | "order_cancelled" | "already_claimed" | null;
+  open: { id: string; amount_paise: number }[];
+};
+
+const NO_ONLINE = { error: "Online payment abhi nahi chal raha. Neeche UPI se pay karo.", code: "online_unavailable" };
+
+async function onlineOrder(c: Context<AppEnv>) {
+  const wait = perIpOnline(clientIp(c.req.header("CF-Connecting-IP")));
+  if (wait) {
+    c.header("Retry-After", String(wait));
+    return { fail: c.json({ error: "Bahut baar try ho gaya. Thodi der baad phir try karo." }, 429) };
+  }
+  const id = z.uuid().safeParse(c.req.param("id"));
+  if (!id.success) return { fail: c.json({ error: DB_ERRORS.order_not_found.error, code: "order_not_found" }, 404) };
+  const { data: o, error } = await callFunction<OnlineOrder>(c.env, "gateway_for_order", { p_order_id: id.data });
+  if (error) {
+    if (error.message === "order_not_found") return { fail: c.json({ error: DB_ERRORS.order_not_found.error, code: "order_not_found" }, 404) };
+    return { fail: c.json(NO_ONLINE, error.message === "gateway_off" ? 409 : 502) };
+  }
+  const keySecret = await decryptSecret(c.env, o.key_secret_enc, keySecretContext(o.business_id));
+  if (!keySecret) {
+    log("gateway_failed", { reason: "secret_unreadable" });
+    return { fail: c.json(NO_ONLINE, 503) };
+  }
+  return { id: id.data, o, keys: { keyId: o.key_id, keySecret } };
+}
+
+// Opens a payment for what is still due. The amount comes from the database.
+publicOrders.post("/:id/online", async (c) => {
+  const found = await onlineOrder(c);
+  if (found.fail) return found.fail;
+  const { id, o, keys } = found;
+  if (o.blocked) return c.json({ error: DB_ERRORS[o.blocked].error, code: o.blocked }, 409);
+  if (o.due_paise < 100) return c.json(NO_ONLINE, 409); // Razorpay takes ₹1 and more
+
+  let gatewayOrderId = o.open.find((g) => g.amount_paise === o.due_paise)?.id;
+  if (!gatewayOrderId) {
+    const made = await createRazorpayOrder(keys, { amountPaise: o.due_paise, receipt: `order-${o.code}` });
+    if (!made.ok) {
+      log("gateway_failed", { reason: made.reason });
+      return c.json(NO_ONLINE, 502);
+    }
+    const saved = await callFunction(c.env, "gateway_save_order", {
+      p_order_id: id,
+      p_key_id: o.key_id,
+      p_gateway_order_id: made.id,
+      p_amount_paise: o.due_paise,
+    });
+    if (saved.error) return c.json(NO_ONLINE, 502); // nobody pays an order that we can't match
+    gatewayOrderId = made.id;
+  }
+  return c.json({ key_id: o.key_id, gateway_order_id: gatewayOrderId, amount_paise: o.due_paise, shop: o.business_name, test: o.test });
+});
+
+// After the payment window: ask Razorpay, so the customer doesn't wait for the webhook.
+publicOrders.post("/:id/online/check", async (c) => {
+  const found = await onlineOrder(c);
+  if (found.fail) return found.fail;
+  const { id, o, keys } = found;
+  let testPaid = false;
+  for (const open of o.open) {
+    const payment = await capturedPayment(keys, open.id);
+    if (!payment) continue;
+    const result = await confirmPayment(c, {
+      businessId: o.business_id,
+      eventId: null,
+      gatewayOrderId: open.id,
+      paymentId: payment.id,
+      amountPaise: payment.amount,
+    });
+    testPaid ||= result === "test_paid";
+  }
+  const state = await callFunction<string | null>(c.env, "public_order_payment", { p_order_id: id });
+  if (state.error || !state.data) return c.json({ error: "Payment check nahi hua. Phir try karo." }, 502);
+  return c.json({ payment: state.data, test_paid: testPaid });
 });
 
 // The order page opened from the customer's email, maybe on another device. Only what that page

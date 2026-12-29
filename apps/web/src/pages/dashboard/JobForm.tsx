@@ -32,9 +32,9 @@ export default function JobFormPage() {
   if (id && (!loaded.data?.job || loaded.data.job.status !== "pending")) {
     return (
       <>
-        <Heading title="Job not found" hint="Ye job nahi mili, ya ho chuki hai." />
+        <Heading title="Job nahi mila" hint="Ye job nahi mili, ya ho chuki hai." />
         <Link to="/dashboard/jobs" className="font-medium text-accent underline">
-          Back to jobs
+          Jobs par jao
         </Link>
       </>
     );
@@ -114,7 +114,7 @@ function JobForm({ job, initialCustomer, initialAssetId }: { job: Job | null; in
       <Link to="/dashboard/jobs" className="mb-3 inline-block py-2 text-base font-medium text-accent">
         ‹ Jobs
       </Link>
-      <Heading title={job ? "Edit job" : "Add job"} hint="Kis customer ka kaam, kab aur kitne ka?" />
+      <Heading title={job ? "Job badlo" : "Job jodo"} hint="Kis customer ka kaam, kab aur kitne ka?" />
       {formError && <Alert tone="error">{formError}</Alert>}
       <form onSubmit={onSubmit} noValidate>
         {job ? (
@@ -156,7 +156,7 @@ function JobForm({ job, initialCustomer, initialAssetId }: { job: Job | null; in
         )}
 
         <TextField
-          label="What is the job?"
+          label="Kya kaam hai?"
           value={values.title}
           onChange={(e) => update("title", e.target.value)}
           maxLength={200}
@@ -198,7 +198,7 @@ function JobForm({ job, initialCustomer, initialAssetId }: { job: Job | null; in
           error={errors.note}
         />
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : job ? "Save changes" : "Save job"}
+          {busy ? "Save ho raha hai…" : job ? "Save karo" : "Save job"}
         </Button>
       </form>
     </>

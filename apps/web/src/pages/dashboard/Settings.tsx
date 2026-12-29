@@ -12,12 +12,42 @@ import { businessDetailsSchema, fieldErrors, slugSchema, type FieldErrors } from
 
 type Props = { business: Business; onSaved: (business: Business) => void };
 
+const PAGES = [
+  ["/dashboard/settings/profile", "Dukaan ki profile", "Photo, pata, timing. Link share karne par photo dikhegi."],
+  ["/dashboard/settings/share", "Link aur QR poster", "WhatsApp par link bhejo, counter ke liye poster banao."],
+  ["/dashboard/settings/payment", "Payment connect karo", "Customer UPI ya card se turant pay kare."],
+  ["/dashboard/settings/messages", "WhatsApp messages", "Reminder aur order ke message apne shabdon mein."],
+] as const;
+
+export function BackToSettings() {
+  return (
+    <Link to="/dashboard/settings" className="mb-3 inline-block py-3 text-base font-medium text-accent print:hidden">
+      ‹ Settings
+    </Link>
+  );
+}
+
 export default function Settings() {
   const { business, setBusiness } = useCurrentBusiness();
   const { userId } = useBusiness();
   return (
     <>
       <Heading title="Settings" hint={SECTIONS.settings.hint} />
+      <ul className="mb-6 divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200">
+        {PAGES.map(([path, label, hint]) => (
+          <li key={path}>
+            <Link to={path} className="flex min-h-16 items-center justify-between gap-3 px-4 py-2 hover:bg-gray-50">
+              <span>
+                <span className="block text-lg font-semibold">{label}</span>
+                <span className="block text-base text-gray-600">{hint}</span>
+              </span>
+              <span aria-hidden="true" className="text-2xl text-gray-400">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
       <OpenToggle business={business} onSaved={setBusiness} />
       <DetailsForm business={business} onSaved={setBusiness} />
       <LinkSection business={business} onSaved={setBusiness} />
@@ -43,12 +73,12 @@ function OpenToggle({ business, onSaved }: Props) {
     setError("");
     const { business: saved, error } = await updateBusiness(business.id, { is_open: !open });
     setBusy(false);
-    if (error || !saved) return setError(error ? dbErrorMessage(error) : "Could not save.");
+    if (error || !saved) return setError(error ? dbErrorMessage(error) : "Save nahi hua. Phir try karo.");
     onSaved(saved);
   }
 
   return (
-    <Card title="Open or closed">
+    <Card title="Dukaan khuli ya band">
       <button
         type="button"
         role="switch"
@@ -57,15 +87,15 @@ function OpenToggle({ business, onSaved }: Props) {
         disabled={busy}
         className="flex min-h-14 w-full items-center justify-between gap-4 rounded-xl border border-gray-300 px-4 text-left disabled:opacity-50"
       >
-        <span className="text-lg font-semibold">{open ? "Open (Khula hai)" : "Closed (Band hai)"}</span>
+        <span className="text-lg font-semibold">{open ? "Khuli hai" : "Band hai"}</span>
         <span className={`relative h-8 w-14 shrink-0 rounded-full ${open ? "bg-accent" : "bg-gray-300"}`}>
           <span className={`absolute top-1 h-6 w-6 rounded-full bg-white ${open ? "left-7" : "left-1"}`} />
         </span>
       </button>
       <p className="mt-2 text-sm text-gray-600">
         {open
-          ? "Customers can see your page and place orders."
-          : "Your page shows you are closed. Customers can't place new orders."}
+          ? "Customer aapka page dekh kar order kar sakte hain."
+          : "Aapke page par “Band hai” dikhta hai. Naye order nahi aayenge."}
       </p>
       {error && (
         <div className="mt-3">
@@ -109,13 +139,13 @@ function DetailsForm({ business, onSaved }: Props) {
     setBusy(true);
     const { business: saved, error } = await updateBusiness(business.id, parsed.data);
     setBusy(false);
-    if (error || !saved) return setMessage(error ? dbErrorMessage(error) : "Could not save.");
+    if (error || !saved) return setMessage(error ? dbErrorMessage(error) : "Save nahi hua. Phir try karo.");
     onSaved(saved);
     toast("Saved.");
   }
 
   return (
-    <Card title="Business details">
+    <Card title="Business ki jaankari">
       <form onSubmit={onSubmit} noValidate>
         <TextField
           label="Business name"
@@ -157,7 +187,7 @@ function DetailsForm({ business, onSaved }: Props) {
         />
         {message && <Alert tone="error">{message}</Alert>}
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save changes"}
+          {busy ? "Save ho raha hai…" : "Save karo"}
         </Button>
       </form>
     </Card>
@@ -207,28 +237,25 @@ function LinkSection({ business, onSaved }: Props) {
     const { business: saved, error } = await updateBusiness(business.id, { slug });
     setBusy(false);
     if (error?.code === "23505") return setError(SLUG_TAKEN);
-    if (error || !saved) return setFormError(error ? dbErrorMessage(error) : "Could not save.");
+    if (error || !saved) return setFormError(error ? dbErrorMessage(error) : "Save nahi hua. Phir try karo.");
     onSaved(saved);
     setEditing(false);
     toast("Link changed. Share the new link with your customers.");
   }
 
   return (
-    <Card title="Your link">
+    <Card title="Aapka link">
       <CopyLink url={publicLink(business.slug)} />
       {!canChange && (
-        <p className="text-base text-gray-700">You have already changed your link once. To change it again, contact support.</p>
+        <p className="text-base text-gray-700">Link ek baar badal chuka hai. Dobara badalne ke liye support se baat karo.</p>
       )}
       {canChange && !editing && (
-        <Button variant="secondary" onClick={() => setEditing(true)}>
-          Change link
-        </Button>
+        <Button variant="secondary" onClick={() => setEditing(true)}>Link badlo</Button>
       )}
       {canChange && editing && (
         <form onSubmit={onSubmit} noValidate>
           <Alert tone="warning">
-            <strong>You can change your link only once.</strong> Your old link will stop working right away. Customers
-            who have it (in WhatsApp messages or on QR posters) will not reach your page.
+            <strong>Link sirf ek baar badal sakte ho.</strong> Purana link turant band ho jayega. Jin customers ke paas purana link ya QR poster hai, unke liye page nahi khulega.
           </Alert>
           {formError && <Alert tone="error">{formError}</Alert>}
           <SlugField value={slug} onChange={setSlug} status={status} error={error} />
@@ -237,7 +264,7 @@ function LinkSection({ business, onSaved }: Props) {
               Cancel
             </Button>
             <Button type="submit" className="flex-[2]" disabled={busy}>
-              {busy ? "Saving…" : "Change link"}
+              {busy ? "Save ho raha hai…" : "Link badlo"}
             </Button>
           </div>
         </form>

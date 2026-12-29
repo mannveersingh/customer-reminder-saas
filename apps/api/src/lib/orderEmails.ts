@@ -10,11 +10,12 @@ export type EmailKind =
   | "order_placed_customer"
   | "payment_claimed"
   | "payment_verified"
+  | "payment_received_owner"
   | "order_confirmed"
   | "order_delivered"
   | "order_cancelled";
 
-// order_for_email() in supabase/migrations/0008_email_notifications.sql
+// order_for_email() in supabase/migrations/0009_brand_product.sql
 export type EmailOrder = PlacedOrder & {
   status: "new" | "confirmed" | "delivered" | "cancelled";
   payment_status: "pending" | "partial" | "paid";
@@ -22,9 +23,12 @@ export type EmailOrder = PlacedOrder & {
   utr_last4: string | null;
   customer_email: string | null;
   owner_email: string | null;
+  slug: string;
+  paid_online: boolean; // through the shop's Razorpay account
+  online_payment: "live" | "test" | null;
 };
 
-export const goesToOwner = (kind: EmailKind) => kind === "order_placed_owner" || kind === "payment_claimed";
+export const goesToOwner = (kind: EmailKind) => kind === "order_placed_owner" || kind === "payment_claimed" || kind === "payment_received_owner";
 
 const GREEN = "#15803d";
 const TONES = {
@@ -35,6 +39,7 @@ const TONES = {
 };
 
 function paymentState(o: EmailOrder): { tone: keyof typeof TONES; label: string; text: string } {
+  if (o.payment_claim === "verified" && o.paid_online) return { tone: "green", label: "Paid online", text: "Payment Razorpay se mil gaya." };
   if (o.payment_claim === "verified") return { tone: "green", label: "Verified", text: "Dukaan ne payment check karke confirm kar diya." };
   if (o.payment_status === "paid") return { tone: "green", label: "Paid", text: "Dukaan ko payment mil gaya." };
   if (o.payment_claim === "payment_claimed") return { tone: "amber", label: "Payment claimed", text: "Dukaan check karke confirm karegi." };
@@ -144,16 +149,17 @@ function build({ subject, shop, title, lines, order, facts = [], after = [], but
   return { subject, text, html };
 }
 
-// `site`: the web app's address. `slug`: the shop's link, if known. The customer's pay button
+// `site`: the web app's address. The customer's pay button
 // opens the order page there (QR, UPI button, UTR), because Gmail removes upi:// links.
-export function orderEmail(kind: EmailKind, o: EmailOrder, site: string | null, slug?: string) {
+export function orderEmail(kind: EmailKind, o: EmailOrder, site: string | null) {
   const shop = oneLine(o.business_name);
   const total = formatPaise(o.total_paise);
   const dashboard = site ? { label: "Dashboard mein order dekho", url: `${site}/dashboard/orders/${encodeURIComponent(o.order_id)}`, main: true } : null;
-  const canPay = Boolean(upiLink(o)) && o.status !== "cancelled" && o.payment_status !== "paid" && o.payment_claim === "unpaid";
+  const online = o.online_payment === "live";
+  const canPay = (online || Boolean(upiLink(o))) && o.status !== "cancelled" && o.payment_status !== "paid" && o.payment_claim === "unpaid";
   const pay =
-    canPay && site && slug
-      ? { label: `UPI se pay karo (${total})`, url: `${site}/s/${encodeURIComponent(slug)}?order=${encodeURIComponent(o.order_id)}`, main: true }
+    canPay && site
+      ? { label: `${online ? "UPI / Card" : "UPI"} se pay karo (${total})`, url: `${site}/s/${encodeURIComponent(o.slug)}?order=${encodeURIComponent(o.order_id)}`, main: true }
       : null;
   const chat = o.business_whatsapp
     ? {
@@ -162,9 +168,11 @@ export function orderEmail(kind: EmailKind, o: EmailOrder, site: string | null, 
         main: !pay,
       }
     : null;
-  const upiHelp = canPay
-    ? [`UPI ID: ${o.business_upi}\nPaisa seedha dukaan ko jaata hai. Pay karne ke baad order wale page par UTR / transaction ID daalo. Dukaan check karke payment confirm karegi.`]
-    : [];
+  const upiHelp = !canPay
+    ? []
+    : online
+      ? ["Neeche button se UPI ya card se pay karo. Paisa seedha dukaan ko jaata hai, aur payment turant confirm ho jaata hai."]
+      : [`UPI ID: ${o.business_upi}\nPaisa seedha dukaan ko jaata hai. Pay karne ke baad order wale page par UTR / transaction ID daalo. Dukaan check karke payment confirm karegi.`];
   const base = { shop, order: o };
   const customer = { ...base, buttons: [pay, chat] };
 
@@ -196,6 +204,22 @@ export function orderEmail(kind: EmailKind, o: EmailOrder, site: string | null, 
         after: ["Paisa aa gaya ho to dashboard mein Verify dabao, nahi to Reject. Poora UTR wahin dikhega."],
         buttons: [dashboard],
       });
+    case "payment_received_owner":
+      return build({
+        ...base,
+        subject: `${shop}: payment aa gaya, order #${o.code}`,
+        title: "Online payment aa gaya!",
+        lines: ["Customer ne aapke Razorpay account mein pay kar diya. Order apne aap verified ho gaya."],
+        facts: [
+          ["Naam", o.customer_name],
+          ["Mobile", `+91 ${formatPhone(o.customer_phone)}`],
+        ],
+        after: [
+          "Razorpay ye paisa seedha aapke bank account mein bhejega.",
+          ...(o.status === "cancelled" ? ["Dhyan do: ye order cancel ho chuka hai. Zaroorat ho to Razorpay se paisa wapas (refund) karo."] : []),
+        ],
+        buttons: [dashboard],
+      });
     case "order_placed_customer":
       return build({
         ...customer,
@@ -209,7 +233,7 @@ export function orderEmail(kind: EmailKind, o: EmailOrder, site: string | null, 
         ...customer,
         subject: `${shop}: payment mil gaya, order #${o.code} confirm hai`,
         title: "Payment mil gaya, order confirm hai",
-        lines: ["Dukaan ne aapka payment check kar liya. Dhanyavaad!"],
+        lines: [o.paid_online ? "Aapka online payment dukaan ko mil gaya. Dhanyavaad!" : "Dukaan ne aapka payment check kar liya. Dhanyavaad!"],
       });
     case "order_confirmed":
       return build({

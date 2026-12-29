@@ -8,3 +8,6 @@ ALLOWED_ORIGINS=http://localhost:5173
 # Order emails through Zoho ZeptoMail (docs/SETUP.md, section 4.5). Both empty: no emails are sent.
 ZEPTOMAIL_API_KEY=
 EMAIL_FROM=
+# Encrypts the shops' Razorpay keys (docs/SETUP.md, section 4.11). Make one with: openssl rand -base64 32
+# Empty: shops can't connect Razorpay. Never change it later: saved keys could not be read any more.
+PAYMENT_ENCRYPTION_KEY=

@@ -132,11 +132,11 @@ describe("POST /public/orders", () => {
 
   it("turns database rule errors into clear messages", async () => {
     const cases: [string, number, string][] = [
-      ["shop_closed", 409, "closed"],
-      ["shop_not_found", 404, "not found"],
-      ["order_limit_reached", 409, "this month"],
-      ["too_many_orders", 429, "Too many orders"],
-      ["request_reused", 409, "Please try again"],
+      ["shop_closed", 409, "band hai"],
+      ["shop_not_found", 404, "nahi mili"],
+      ["order_limit_reached", 409, "is mahine"],
+      ["too_many_orders", 429, "bahut orders"],
+      ["request_reused", 409, "Phir try karo"],
     ];
     for (const [code, status, text] of cases) {
       mockFetch({ status: 400, body: { code: "P0001", message: code, details: null } });

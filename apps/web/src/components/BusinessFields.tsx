@@ -60,7 +60,7 @@ export function TypePicker({ value, onChange }: { value: BusinessType | null; on
   );
 }
 
-export const SLUG_TAKEN = "This link is already taken. Try adding your area or city name.";
+export const SLUG_TAKEN = "Ye link kisi aur ne le liya hai. Apne area ya sheher ka naam jod kar dekho.";
 
 type SlugStatus =
   | { state: "empty" | "current" | "checking" | "available" | "taken" | "error" }
@@ -97,7 +97,7 @@ const STATUS_TEXT: Partial<Record<SlugStatus["state"], { text: string; className
   checking: { text: "Checking…", className: "text-gray-600" },
   available: { text: "✓ Available", className: "font-semibold text-accent" },
   current: { text: "This is your current link", className: "text-gray-600" },
-  error: { text: "Could not check right now. You can still continue.", className: "text-gray-600" },
+  error: { text: "Abhi check nahi hua. Aap aage badh sakte ho.", className: "text-gray-600" },
 };
 
 type SlugFieldProps = {
@@ -152,9 +152,9 @@ export function CopyLink({ url, what = "link" }: { url: string; what?: string })
     <div className="mb-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
       <p className="mb-3 text-lg font-semibold break-all">{url}</p>
       <Button variant="secondary" onClick={copy}>
-        {state === "copied" ? "Copied ✓" : `Copy ${what}`}
+        {state === "copied" ? "Copy ho gaya ✓" : `${what === "link" ? "Link" : what} copy karo`}
       </Button>
-      {state === "failed" && <p className="mt-2 text-sm text-gray-700">Could not copy. Press and hold the {what} to copy it.</p>}
+      {state === "failed" && <p className="mt-2 text-sm text-gray-700">Copy nahi hua. {what} ko daba kar rakho aur copy karo.</p>}
     </div>
   );
 }

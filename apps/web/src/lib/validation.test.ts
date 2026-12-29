@@ -137,9 +137,9 @@ describe("signup form", () => {
     const result = signupSchema.safeParse({ email: "bad", password: "short", confirm: "other" });
     expect(result.success).toBe(false);
     expect(fieldErrors(result.error!)).toEqual({
-      email: "Enter a valid email address",
-      password: "Password must be at least 8 characters",
-      confirm: "Passwords do not match",
+      email: "Sahi email daalo",
+      password: "Password kam se kam 8 akshar ka rakho",
+      confirm: "Dono password alag hain",
     });
   });
 

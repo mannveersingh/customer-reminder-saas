@@ -5,9 +5,11 @@ import { Alert, Button, buttonClass, Heading, Screen, TextField } from "../compo
 import { useAuth } from "../lib/auth";
 import { authErrorMessage } from "../lib/errors";
 import { supabase } from "../lib/supabase";
+import { usePublicPage } from "../lib/usePageTitle";
 import { fieldErrors, signupSchema, type FieldErrors } from "../lib/validation";
 
 export default function Signup() {
+  usePublicPage("/signup");
   const { session } = useAuth();
   const captcha = useCaptcha();
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -45,7 +47,7 @@ export default function Signup() {
 
   return (
     <Screen>
-      <Heading title="Create your account" hint="Apni dukaan ya service business ke liye free account banao." />
+      <Heading title="Free account banao" hint="Apni dukaan ya service business ke liye free account banao." />
       {formError && <Alert tone="error">{formError}</Alert>}
       <form onSubmit={onSubmit} noValidate>
         <TextField label="Email" name="email" type="email" inputMode="email" autoComplete="email" error={errors.email} />
@@ -54,11 +56,11 @@ export default function Signup() {
           name="password"
           type="password"
           autoComplete="new-password"
-          hint="At least 8 characters."
+          hint="Kam se kam 8 akshar."
           error={errors.password}
         />
         <TextField
-          label="Confirm password"
+          label="Password dobara likho"
           name="confirm"
           type="password"
           autoComplete="new-password"
@@ -70,7 +72,7 @@ export default function Signup() {
         </Button>
       </form>
       <p className="mt-6 text-center text-base">
-        Already have an account?{" "}
+        Account pehle se hai?{" "}
         <Link to="/login" className="inline-block py-2 font-medium text-accent underline">
           Login
         </Link>
@@ -82,16 +84,16 @@ export default function Signup() {
 function CheckEmail({ email }: { email: string }) {
   return (
     <Screen>
-      <Heading title="Check your email" hint="Email kholo aur link par tap karo." />
+      <Heading title="Apna email dekho" hint="Email kholo aur link par tap karo." />
       <p className="mb-4 text-lg">
-        We sent a link to <strong className="break-all">{email}</strong>. Open it to confirm your account.
+        Humne <strong className="break-all">{email}</strong> par link bheja hai. Use kholo, account chalu ho jayega.
       </p>
       <ul className="mb-8 list-disc space-y-2 pl-6 text-base text-gray-700">
-        <li>No email after a few minutes? Check your Spam folder.</li>
-        <li>Already have an account with this email? Log in instead.</li>
+        <li>Email nahi aaya? Spam folder dekho.</li>
+        <li>Is email se pehle se account hai? Seedha login karo.</li>
       </ul>
       <Link to="/login" className={buttonClass("secondary")}>
-        Go to login
+        Login par jao
       </Link>
     </Screen>
   );

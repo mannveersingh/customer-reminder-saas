@@ -41,7 +41,7 @@ export function CustomerPicker({ businessId, value, onChange, error }: Props) {
       <TextField
         label="Customer"
         type="search"
-        placeholder="Search name or phone"
+        placeholder="Naam ya phone se dhoondho"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         error={error}
@@ -64,9 +64,9 @@ export function CustomerPicker({ businessId, value, onChange, error }: Props) {
         )}
         {results.data && rows.length === 0 && (
           <p className="text-base text-gray-700">
-            {search ? "No customer found." : "No customers yet."}{" "}
+            {search ? "No customer found." : "Abhi koi customer nahi hai."}{" "}
             <Link to="/dashboard/customers/new" className="font-medium text-accent underline">
-              Add a customer
+              Customer jodo
             </Link>
           </p>
         )}

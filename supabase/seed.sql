@@ -67,8 +67,8 @@ insert into public.orders
 values
   ('a2000000-0000-4000-8000-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
    'a0000000-0000-4000-8000-000000000001', 'Ramesh Kumar', '9000000101',
-   '[{"product_id":"a1000000-0000-4000-8000-000000000001","name":"Atta 5 kg","qty":1,"price_paise":25000},
-     {"product_id":"a1000000-0000-4000-8000-000000000002","name":"Milk 1 litre","qty":2,"price_paise":6400}]',
+   '[{"product_id":"a1000000-0000-4000-8000-000000000001","name":"Atta 5 kg","qty":1,"price_paise":25000,"line_paise":25000},
+     {"product_id":"a1000000-0000-4000-8000-000000000002","name":"Milk 1 litre","qty":2,"price_paise":6400,"line_paise":12800}]',
    37800, 'delivered', 'pending')
 on conflict do nothing;
 

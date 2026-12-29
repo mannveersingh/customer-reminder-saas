@@ -27,9 +27,9 @@ export default function CustomerFormPage() {
 function NotFound() {
   return (
     <>
-      <Heading title="Customer not found" hint="Ye customer nahi mila." />
+      <Heading title="Customer nahi mila" hint="Ye customer nahi mila." />
       <Link to="/dashboard/customers" className="font-medium text-accent underline">
-        Back to customers
+        Customers par jao
       </Link>
     </>
   );
@@ -85,7 +85,7 @@ function CustomerForm({ businessId, customer }: { businessId: string; customer: 
         ),
       );
     }
-    if (error || !data) return setFormError(error ? dbErrorMessage(error) : "Could not save.");
+    if (error || !data) return setFormError(error ? dbErrorMessage(error) : "Save nahi hua. Phir try karo.");
     toast(customer ? "Customer saved." : "Customer added.");
     navigate(`/dashboard/customers/${(data as Customer).id}`, { replace: !customer });
   }
@@ -115,7 +115,7 @@ function CustomerForm({ businessId, customer }: { businessId: string; customer: 
   return (
     <>
       <Heading
-        title={customer ? "Edit customer" : "Add customer"}
+        title={customer ? "Customer badlo" : "Customer jodo"}
         hint={customer ? "Customer ki details badlo." : "Naya customer jodo."}
       />
       {formError && <Alert tone="error">{formError}</Alert>}
@@ -162,14 +162,14 @@ function CustomerForm({ businessId, customer }: { businessId: string; customer: 
             className="mt-1 h-6 w-6 shrink-0 accent-accent"
           />
           <span>
-            <span className="block text-lg font-semibold">Opted out of reminders</span>
+            <span className="block text-lg font-semibold">Reminder band (STOP)</span>
             <span className="block text-sm text-gray-600">
-              Tick this if the customer said STOP. WhatsApp reminders will be turned off for them.
+              Customer ne STOP bola ho to tick karo. Unhe koi WhatsApp reminder nahi jayega.
             </span>
           </span>
         </label>
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : customer ? "Save changes" : "Add customer"}
+          {busy ? "Save ho raha hai…" : customer ? "Save karo" : "Customer jodo"}
         </Button>
       </form>
       {customer && (

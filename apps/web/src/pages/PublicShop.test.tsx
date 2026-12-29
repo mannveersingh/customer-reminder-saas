@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary, PageCrash } from "../components/ErrorBoundary";
 import { isLoadError, mayAutoReload, reloadPage } from "../lib/reload";
 import { loadPlacedOrder, ORDER_MESSAGES, placeOrder, savedOrder, type PlacedOrder, type ShopBusiness } from "../lib/shop";
-import { OrderPlaced, OrderPlacedSimple } from "./PublicShop";
+import { OrderPlaced, OrderPlacedSimple, ShopHeader } from "./PublicShop";
 
-const business: ShopBusiness = { id: "b", name: "Sharma Kirana", slug: "sharma-kirana", type: "shop", whatsapp_number: "9000000001", upi_id: "sharma@okhdfcbank", is_open: true };
+const business: ShopBusiness = { id: "b", name: "Sharma Kirana", slug: "sharma-kirana", type: "shop", whatsapp_number: "9000000001", upi_id: "sharma@okhdfcbank", is_open: true, city: null, category: null, address: null, logo_path: null, cover_path: null, opens_at: null, closes_at: null, weekly_off: null, list_in_search: true, online_payment: null };
 const placed: PlacedOrder = {
   order: { id: "3f9a2c1b-0000-4000-8000-000000000001", code: "3F9A2C", total_paise: 56400, items: [{ name: "Atta <5 kg>", unit: "bag", qty: 2, line_paise: 56400 }], created_at: "2026-12-29T08:00:00Z" },
   upi_url: "upi://pay?pa=sharma@okhdfcbank&pn=Sharma%20Kirana&am=564.00&cu=INR&tn=Order%203F9A2C",
@@ -36,7 +36,7 @@ describe("success screen", () => {
       "UPI app se pay karo",
       placed.upi_url!.replaceAll("&", "&amp;"),
       "sharma@okhdfcbank",
-      "Copy UPI ID",
+      "UPI ID copy karo",
       "UTR / transaction ID daalo",
       "Maine pay kar diya",
       "WhatsApp par dukaan ko bhejo",
@@ -50,8 +50,21 @@ describe("success screen", () => {
   it("still works for a shop without a UPI ID or WhatsApp number", () => {
     const html = render({ ...placed, upi_url: null, whatsapp_url: null }, { ...business, upi_id: null, whatsapp_number: null });
     expect(html).toContain("Order #3F9A2C");
-    expect(html).toContain("UPI ID nahi di hai");
+    expect(html).toContain("online payment chalu nahi kiya");
     expect(html).not.toContain("UTR");
+  });
+
+  it("puts UPI / Card first when the shop's gateway is live", () => {
+    const html = render(placed, { ...business, online_payment: "live" });
+    expect(html).toContain("UPI / Card se pay karo");
+    expect(html).not.toContain("Test mode");
+    expect(html.indexOf("UPI / Card se pay karo")).toBeLessThan(html.indexOf("UTR"));
+  });
+
+  it("labels a test gateway and keeps the real UPI payment first", () => {
+    const html = render(placed, { ...business, online_payment: "test" });
+    expect(html).toContain("Test mode — asli paisa nahi aayega");
+    expect(html.indexOf("UPI app se pay karo")).toBeLessThan(html.indexOf("Test mode"));
   });
 
   it("has a simple version for when a part of it fails", () => {
@@ -60,11 +73,21 @@ describe("success screen", () => {
   });
 });
 
+describe("shop profile", () => {
+  it("shows what the shop filled in, and nothing for what it didn't", () => {
+    const full = renderToStaticMarkup(<ShopHeader business={{ ...business, category: "Kirana store", city: "Jaipur", address: "12 Main Bazaar", opens_at: "09:00", closes_at: "21:00", weekly_off: 0, cover_path: "b/c.jpg" }} />);
+    for (const part of ["Kirana store · Jaipur", "9 am – 9 pm · Sunday band", "12 Main Bazaar", 'alt="Sharma Kirana ki photo"', "wa.me/919000000001"]) expect(full).toContain(part);
+    const bare = renderToStaticMarkup(<ShopHeader business={{ ...business, whatsapp_number: null }} />);
+    expect(bare).toContain("Sharma Kirana");
+    expect(bare).not.toMatch(/undefined|null|Time:|wa\.me/);
+  });
+});
+
 describe("instead of a blank page", () => {
   it("shows a message with retry, and the way back to the shop or home", () => {
-    const shop = renderToStaticMarkup(<PageCrash error={new Error("x")} path="/s/sharma-kirana" />);
+    const shop = renderToStaticMarkup(<MemoryRouter><PageCrash error={new Error("x")} path="/s/sharma-kirana" /></MemoryRouter>);
     for (const part of ["Kuch gadbad ho gayi", "Phir try karo", 'href="/s/sharma-kirana"']) expect(shop).toContain(part);
-    expect(renderToStaticMarkup(<PageCrash error={null} path="/dashboard" />)).toContain('href="/"');
+    expect(renderToStaticMarkup(<MemoryRouter><PageCrash error={null} path="/dashboard" /></MemoryRouter>)).toContain('href="/"');
   });
 
   it("the boundary shows the page, or the fallback after an error", () => {

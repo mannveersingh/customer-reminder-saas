@@ -14,14 +14,14 @@ export default function Dues() {
 
   return (
     <>
-      <Heading title="Dues" hint="Kis customer ko kab yaad dilana hai, sab yahan." />
+      <Heading title="Reminders" hint="Kis customer ko kab yaad dilana hai, sab yahan." />
       <Link to="/dashboard/dues/new" className={buttonClass("primary", "mb-6")}>
-        + Add due
+        + Reminder jodo
       </Link>
       {!dues.data && dues.loading && <Loading />}
       {dues.error && <PageError message={dues.error} onRetry={dues.reload} />}
       {dues.data && dues.data.length === 0 && (
-        <EmptyState title="No dues yet." hint="Add one for a customer, like a reorder, service or payment reminder." />
+        <EmptyState title="Abhi koi reminder nahi hai." hint="Customer ke liye reorder, service ya payment ka reminder jodo." />
       )}
       {dues.data && (
         <DueGroups
@@ -31,7 +31,7 @@ export default function Dues() {
           onChange={(saved) => dues.setData(applyDueChange(dues.data!, saved))}
         />
       )}
-      {dues.data?.length === 500 && <p className="text-sm text-gray-600">Showing the first 500 dues.</p>}
+      {dues.data?.length === 500 && <p className="text-sm text-gray-600">Pehle 500 reminders dikh rahe hain.</p>}
     </>
   );
 }

@@ -66,7 +66,7 @@ export default function CustomerImport() {
       });
       setStage("preview");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read the file. Please check your internet and try again.");
+      setError(err instanceof Error ? err.message : "File nahi khuli. Internet check karo aur phir try karo.");
       setStage("choose");
     }
   }
@@ -101,36 +101,36 @@ export default function CustomerImport() {
       <Link to="/dashboard/customers" className="mb-3 inline-block py-2 text-base font-medium text-accent">
         ‹ Customers
       </Link>
-      <Heading title="Import customers" hint="Excel ya Google Sheets se CSV file upload karo." />
+      <Heading title="Customer list upload karo" hint="Excel ya Google Sheets se CSV file upload karo." />
       {error && <Alert tone="error">{error}</Alert>}
 
       {stage === "choose" && (
         <>
-          <Card title="Your file">
+          <Card title="Aapki file">
             <ul className="mb-4 list-disc space-y-1 pl-5 text-base text-gray-700">
-              <li>Columns: name, phone, address (address is optional).</li>
-              <li>The first row can be the column names.</li>
-              <li>In Excel: File → Save As → CSV.</li>
-              <li>If phone numbers look like 9.87E+09, set the phone column to Text in Excel before saving.</li>
+              <li>Columns: name, phone, address (address zaroori nahi).</li>
+              <li>Pehli line mein column ke naam ho sakte hain.</li>
+              <li>Excel mein: File → Save As → CSV.</li>
+              <li>Phone number 9.87E+09 jaisa dikhe to save karne se pehle Excel mein us column ko Text banao.</li>
             </ul>
             <label className={buttonClass()}>
-              Choose CSV file
+              CSV file chuno
               <input type="file" accept=".csv,text/csv" onChange={onFile} className="sr-only" />
             </label>
           </Card>
         </>
       )}
 
-      {stage === "checking" && <Alert>Checking your file…</Alert>}
+      {stage === "checking" && <Alert>File check ho rahi hai…</Alert>}
 
       {stage === "preview" && check && (
         <>
           <Card title={check.fileName}>
             <ul className="space-y-1 text-base">
-              <li>{check.total} rows in the file</li>
-              <li className="font-semibold text-accent-dark">✓ {check.toImport.length} ready to import</li>
-              {check.existing.length > 0 && <li>{check.existing.length} already in your customers (skipped)</li>}
-              {check.problems.length > 0 && <li className="text-red-700">{check.problems.length} with problems (skipped)</li>}
+              <li>File mein {check.total} lines</li>
+              <li className="font-semibold text-accent-dark">✓ {check.toImport.length} jodne ke liye taiyaar</li>
+              {check.existing.length > 0 && <li>{check.existing.length} pehle se aapki list mein (chhod diye)</li>}
+              {check.problems.length > 0 && <li className="text-red-700">{check.problems.length} mein gadbad (chhod diye)</li>}
             </ul>
           </Card>
 
@@ -164,8 +164,8 @@ export default function CustomerImport() {
           )}
 
           {check.problems.length > 0 && (
-            <Card title="Rows with problems">
-              <p className="mb-2 text-sm text-gray-600">Fix these in your sheet and import again. Line numbers match your sheet.</p>
+            <Card title="Gadbad wali lines">
+              <p className="mb-2 text-sm text-gray-600">Inhe apni sheet mein theek karke dobara upload karo. Line number aapki sheet wale hain.</p>
               <ul className="space-y-1 text-base">
                 {check.problems.slice(0, 50).map((p) => (
                   <li key={p.line}>
@@ -182,7 +182,7 @@ export default function CustomerImport() {
               Import {check.toImport.length} customers
             </Button>
             <Button variant="secondary" onClick={() => setStage("choose")}>
-              Choose another file
+              Doosri file chuno
             </Button>
           </div>
         </>

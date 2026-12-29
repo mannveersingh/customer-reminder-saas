@@ -23,8 +23,8 @@ describe("readCustomerCsv", () => {
     const result = readCustomerCsv(csv);
     expect(result.rows.map((r) => r.line)).toEqual([2]);
     expect(result.problems).toEqual([
-      { line: 3, reason: "Enter the customer's name" },
-      { line: 4, reason: "Enter a 10-digit mobile number starting with 6, 7, 8 or 9" },
+      { line: 3, reason: "Customer ka naam daalo" },
+      { line: 4, reason: "10 number ka mobile daalo, jo 6, 7, 8 ya 9 se shuru ho" },
       { line: 5, reason: "Same phone number as line 2" },
     ]);
     expect(result.total).toBe(4);

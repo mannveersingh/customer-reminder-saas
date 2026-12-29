@@ -33,9 +33,9 @@ export default function AssetFormPage() {
   if (!loaded.data?.customer || (assetId && !loaded.data.asset)) {
     return (
       <>
-        <Heading title="Not found" hint="Ye machine ya customer nahi mila." />
+        <Heading title="Nahi mila" hint="Ye machine ya customer nahi mila." />
         <Link to="/dashboard/customers" className="font-medium text-accent underline">
-          Back to customers
+          Customers par jao
         </Link>
       </>
     );
@@ -120,7 +120,7 @@ function AssetForm({ customer, asset }: { customer: Customer; asset: Asset | nul
       <Link to={`/dashboard/customers/${customer.id}`} className="mb-3 inline-block py-2 text-base font-medium text-accent">
         ‹ {customer.name}
       </Link>
-      <Heading title={asset ? "Edit machine" : "Add machine"} hint="Customer ki machine aur service kitne din mein hoti hai." />
+      <Heading title={asset ? "Machine badlo" : "Machine jodo"} hint="Customer ki machine aur service kitne din mein hoti hai." />
       {formError && <Alert tone="error">{formError}</Alert>}
       <form onSubmit={onSubmit} noValidate>
         <fieldset className="mb-5">
@@ -198,7 +198,7 @@ function AssetForm({ customer, asset }: { customer: Customer; asset: Asset | nul
         )}
 
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : asset ? "Save changes" : "Add machine"}
+          {busy ? "Save ho raha hai…" : asset ? "Save karo" : "Machine jodo"}
         </Button>
       </form>
       {asset && (

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AMC_REMINDER_DAYS, amcReminderDay, assetLabel, firstServiceDue } from "./assets";
 import { reminderMessage } from "./reminders";
 import { assetSchema, cancelReasonSchema, fieldErrors, jobSchema } from "./validation";
@@ -29,6 +29,7 @@ describe("machines", () => {
   });
 
   it("says the AMC end date, not the reminder date", () => {
+    vi.stubGlobal("window", { location: { origin: "https://linkifykart.com" } });
     const text = reminderMessage({
       kind: "amc",
       title: "Voltas AC",
@@ -36,11 +37,10 @@ describe("machines", () => {
       amcEndsOn: "2027-01-20", // the AMC
       amountPaise: null,
       customerName: "Priya",
-      businessName: "Cool Air",
-      upiId: null,
+      shop: { name: "Cool Air", slug: "cool-air", upi_id: null, message_templates: {} },
       today,
     });
-    expect(text).toContain("Aapke Voltas AC ka AMC 20 Jan 2027 ko khatam ho raha hai.");
+    expect(text).toContain("Aapke Voltas AC ke AMC ki aakhri date 20 Jan 2027 hai");
   });
 
   it("checks machine dates", () => {
@@ -49,11 +49,11 @@ describe("machines", () => {
     expect(assetSchema.parse({ ...base, service_interval_days: "90" }).service_interval_days).toBe(90);
     const bad = assetSchema.safeParse({ ...base, installed_on: "2099-01-01", service_interval_days: "0" });
     expect(fieldErrors(bad.error!)).toMatchObject({
-      installed_on: "This date can't be in the future",
-      service_interval_days: "Enter days from 1 to 3650, or leave it empty",
+      installed_on: "Aage ki date nahi chalegi",
+      service_interval_days: "1 se 3650 din daalo, ya khali chhodo",
     });
     const early = assetSchema.safeParse({ ...base, installed_on: "2026-06-01", last_service_on: "2026-05-01" });
-    expect(fieldErrors(early.error!).last_service_on).toBe("Last service can't be before the machine was installed");
+    expect(fieldErrors(early.error!).last_service_on).toBe("Last service, machine lagne se pehle ki nahi ho sakti");
     expect(assetSchema.safeParse({ ...base, type: "" }).success).toBe(false);
   });
 });
@@ -70,10 +70,10 @@ describe("jobs", () => {
   it("rejects bad jobs", () => {
     const r = jobSchema.safeParse({ ...base, customer_id: "", title: " ", scheduled_on: "", amount_paise: "6oo" });
     expect(fieldErrors(r.error!)).toEqual({
-      customer_id: "Choose a customer",
-      title: "Write what the job is",
-      scheduled_on: "Choose a date",
-      amount_paise: "Enter an amount, like 250 or 250.50",
+      customer_id: "Customer chuno",
+      title: "Kya kaam hai, likho",
+      scheduled_on: "Date chuno",
+      amount_paise: "Amount daalo, jaise 250 ya 250.50",
     });
     expect(cancelReasonSchema.safeParse("  ").success).toBe(false);
   });

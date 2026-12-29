@@ -4,7 +4,7 @@ import { must } from "./useLoad";
 import { uuid } from "./uuid";
 import { formatPhone } from "./validation";
 
-// What anyone can see about a shop: public_shop() in 0007_security_fixes.sql. It finds
+// What anyone can see about a shop: public_shop() in 0009_brand_product.sql. It finds
 // one business by its exact link; nobody can list them all.
 export type ShopBusiness = {
   id: string;
@@ -14,6 +14,16 @@ export type ShopBusiness = {
   whatsapp_number: string | null;
   upi_id: string | null;
   is_open: boolean;
+  city: string | null;
+  category: string | null;
+  address: string | null;
+  logo_path: string | null;
+  cover_path: string | null;
+  opens_at: string | null; // "09:00"
+  closes_at: string | null;
+  weekly_off: number | null;
+  list_in_search: boolean;
+  online_payment: "live" | "test" | null; // the shop's own Razorpay account
 };
 export type ShopProduct = { id: string; name: string; price_paise: number; unit: string | null; image_path: string | null };
 
@@ -117,12 +127,12 @@ export type OrderFailure = { status: number; error: string; code?: string; unava
 
 // Only a request that got no answer may blame the internet. A failed security check never does.
 export const ORDER_MESSAGES = {
-  network: "Order could not be sent. Please check your internet and try again.",
-  checkFailed: "Security check pass nahi hua. Naya check ho raha hai, ek second ruko, phir Try again dabao.",
+  network: "Order nahi gaya. Internet check karo aur phir try karo.",
+  checkFailed: "Security check pass nahi hua. Naya check ho raha hai, ek second ruko, phir “Phir try karo” dabao.",
   checkPending: "Security check ho raha hai, ek second ruko.",
   // The order was saved. Trying again sends the same request id, so the same order comes back.
-  cutOff: "Jawab poora nahi aaya. Try again dabao: order do baar nahi banega.",
-  server: "Could not place the order. Please try again.",
+  cutOff: "Jawab poora nahi aaya. “Phir try karo” dabao: order do baar nahi banega.",
+  server: "Order nahi ho paya. Phir try karo.",
 };
 
 export async function placeOrder(body: {

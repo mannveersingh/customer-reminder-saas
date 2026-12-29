@@ -32,7 +32,7 @@ export default function Products() {
     <>
       <Heading title="Products" hint={SECTIONS.products.hint} />
       <Link to="/dashboard/products/new" className={buttonClass()}>
-        + Add product
+        + Product jodo
       </Link>
       <a
         href={publicLink(business.slug)}
@@ -40,21 +40,20 @@ export default function Products() {
         rel="noopener noreferrer"
         className="mt-2 mb-5 inline-block py-2 text-base font-medium text-accent underline"
       >
-        See your shop page
+        Apna page dekho
       </a>
 
       {limit !== null && list.data && (
         <p className="mb-3 text-sm text-gray-600">
-          {count} of {limit} products on your plan
+          {limit} mein se {count} products
         </p>
       )}
       {limit !== null && count >= limit && (
         <Alert tone="warning">
-          You have reached your plan's limit of {limit} products.{" "}
+          Aapke plan mein {limit} products tak hain.{" "}
           <Link to="/dashboard/plans" className="font-semibold underline">
-            Upgrade your plan
-          </Link>{" "}
-          to add more.
+            Plan upgrade karo
+          </Link>, phir aur jodo.
         </Alert>
       )}
       {error && <Alert tone="error">{error}</Alert>}
@@ -62,7 +61,7 @@ export default function Products() {
       {!list.data && list.loading && <Loading />}
       {!list.data && list.error && <PageError message={list.error} onRetry={list.reload} />}
       {list.data?.length === 0 && (
-        <EmptyState title="No products yet." hint="Apne products aur rate daalo, phir shop link customers ko bhejo." />
+        <EmptyState title="Abhi koi product nahi hai." hint="Apne products aur rate daalo, phir shop link customers ko bhejo." />
       )}
 
       {list.data && list.data.length > 0 && (

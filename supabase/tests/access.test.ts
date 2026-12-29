@@ -69,7 +69,10 @@ describe("anon (not logged in)", () => {
     rolledBack(db, async (sql) => {
       expect((await sql(ANON, "select * from public.public_businesses")).error).toMatch(/does not exist/);
       const shop = (await sql(ANON, "select public.public_shop('demo-kirana') as s")).rows[0].s;
-      expect(Object.keys(shop).sort()).toEqual(["id", "is_open", "name", "products", "slug", "type", "upi_id", "whatsapp_number"]);
+      expect(Object.keys(shop).sort()).toEqual([
+        "address", "category", "city", "closes_at", "cover_path", "id", "is_open", "list_in_search", "logo_path", "name",
+        "online_payment", "opens_at", "products", "slug", "type", "upi_id", "weekly_off", "whatsapp_number",
+      ]);
       expect(shop.products.map((p: { name: string }) => p.name)).toEqual(["Atta 5 kg", "Milk 1 litre", "Water jar 20 L"]);
       expect((await sql(ANON, "select public.public_shop('demo') as s")).rows[0].s).toBeNull();
     }));

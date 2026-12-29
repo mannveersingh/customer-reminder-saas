@@ -29,7 +29,7 @@ ownerOrders.post(
     if (!id.success) return c.json({ error: "Not found" }, 404);
     const { event } = await parseJson(c, notifySchema);
     const user = await userId(c.env, c.req.header("Authorization"));
-    if (!user) return c.json({ error: "Please log in again." }, 401);
+    if (!user) return c.json({ error: "Dobara login karo." }, 401);
 
     const kinds = (o: EmailOrder): EmailKind[] =>
       event === "status" ? STATUS_EMAILS[o.status] : o.payment_claim === "verified" ? ["payment_verified"] : [];

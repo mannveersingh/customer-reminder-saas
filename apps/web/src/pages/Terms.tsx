@@ -7,9 +7,9 @@ import { formatPaise } from "../lib/money";
 export default function Terms() {
   const email = <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
   return (
-    <LegalPage
+    <LegalPage path="/terms"
       title="Terms of Use"
-      updated="28 December 2026"
+      updated="29 December 2026"
       summary={
         <>
           <strong>Short mein:</strong> app imaandari se use karo. Reminder sirf apne customers ko bhejo, aur unka data sambhal ke rakho.
@@ -73,6 +73,10 @@ export default function Terms() {
         <li>If a payment cannot be verified, we reject it and tell you why.</li>
         <li>Prices may change. A change never affects a period you have already paid for.</li>
         <li>When a plan ends, Free limits apply until you renew. Your data stays safe.</li>
+        <li>
+          Your customers pay you directly: to your UPI ID, or through your own Razorpay account under Razorpay&apos;s terms and fees. We
+          never hold that money. Refunds and disputes are between you and your customer.
+        </li>
         <li>For any payment problem, including a payment made by mistake, write to {email}.</li>
       </ul>
 

@@ -158,7 +158,7 @@ export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase") {
         )}
       </div>
     );
-    blocker = state.token ? null : "Please complete the security check first.";
+    blocker = state.token ? null : "Pehle security check poora karo.";
   } else if (DEV_WITHOUT_KEY && checkedBy === "worker") {
     const fix = "Orders need a Turnstile token even locally. Set VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA (Cloudflare's test key) in apps/web/.env.local.";
     widget = (

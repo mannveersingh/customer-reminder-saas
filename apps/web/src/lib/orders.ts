@@ -22,11 +22,12 @@ export type Order = {
   customer_email: string | null;
   payment_claim: PaymentClaim;
   payment_utr: string | null;
+  gateway_payment_id: string | null; // paid online through the shop's Razorpay account
 };
 
 export const ORDER_COLUMNS =
   "id, created_at, status, payment_status, total_paise, items, customer_id, customer_name, customer_phone, customer_address, " +
-  "customer_email, payment_claim, payment_utr";
+  "customer_email, payment_claim, payment_utr, gateway_payment_id";
 
 export const ORDER_STATUSES: { id: OrderStatus; label: string }[] = [
   { id: "new", label: "New" },
@@ -38,8 +39,9 @@ export const ORDER_STATUSES: { id: OrderStatus; label: string }[] = [
 export const PAYMENT_LABELS: Record<PaymentStatus, string> = { pending: "Unpaid", paid: "Paid", partial: "Part paid" };
 
 // One badge for both: a UPI payment to check comes first, then what is recorded as paid.
-export function paymentBadge(o: Pick<Order, "payment_status" | "payment_claim">): { tone: "green" | "amber" | "red" | "gray"; text: string } {
+export function paymentBadge(o: Pick<Order, "payment_status" | "payment_claim"> & Partial<Pick<Order, "gateway_payment_id">>): { tone: "green" | "amber" | "red" | "gray"; text: string } {
   if (o.payment_claim === "payment_claimed") return { tone: "amber", text: "Payment check karo" };
+  if (o.payment_claim === "verified" && o.gateway_payment_id) return { tone: "green", text: "Paid online" };
   if (o.payment_claim === "verified") return { tone: "green", text: "Verified" };
   if (o.payment_status === "paid") return { tone: "green", text: PAYMENT_LABELS.paid };
   if (o.payment_claim === "rejected") return { tone: "red", text: "Rejected" };
@@ -116,7 +118,7 @@ export async function ordersThisMonth(businessId: string, today: string) {
 
 export async function getOrder(businessId: string, id: string) {
   const [order, payments] = await Promise.all([
-    supabase.from("orders").select(ORDER_COLUMNS).eq("business_id", businessId).eq("id", id).maybeSingle().then(must),
+    supabase.from("orders").select(`${ORDER_COLUMNS}, customer:customers(opt_out_reminders)`).eq("business_id", businessId).eq("id", id).maybeSingle().then(must),
     supabase
       .from("payments")
       .select("id, amount_paise, method, paid_on")
@@ -127,5 +129,6 @@ export async function getOrder(businessId: string, id: string) {
   ]);
   if (!order) return null;
   const list = payments as { id: string; amount_paise: number; method: string; paid_on: string }[];
-  return { order: order as unknown as Order, payments: list, paid: list.reduce((sum, p) => sum + p.amount_paise, 0) };
+  const optedOut = Boolean((order as unknown as { customer: { opt_out_reminders: boolean } | null }).customer?.opt_out_reminders);
+  return { optedOut, order: order as unknown as Order, payments: list, paid: list.reduce((sum, p) => sum + p.amount_paise, 0) };
 }

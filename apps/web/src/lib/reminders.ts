@@ -1,7 +1,7 @@
-import type { BusinessType } from "./business";
-import { formatDay } from "./dates";
+import type { Business, BusinessType } from "./business";
+import { daysBetween, formatDay } from "./dates";
 import { formatPaise } from "./money";
-import { oneLine } from "./text";
+import { renderTemplate, templateText, type TemplateId, type Values } from "./templates";
 
 export type DueKind = "reorder" | "service" | "amc" | "payment" | "custom";
 
@@ -19,54 +19,85 @@ export const DUE_KINDS: Record<DueKind, { label: string; titleLabel: string; exa
   custom: { label: "Other", titleLabel: "What to remind", example: "Gas cylinder booking", types: ALL },
 };
 
+// What a message needs to know about the shop.
+export type Sender = Pick<Business, "name" | "slug" | "upi_id" | "message_templates">;
+
 export type ReminderInput = {
   kind: DueKind;
   title: string;
   dueDate: string;
   // For AMC: the day the AMC ends. A machine's reminder comes 15 days before that.
   amcEndsOn?: string | null;
+  lastOn?: string | null; // last bought, or last service
   amountPaise: number | null;
   customerName: string;
-  businessName: string;
-  upiId: string | null;
+  shop: Sender;
   today: string;
 };
 
-const STOP = "(Reminder band karne ke liye STOP likhein)";
+// Always there and not editable: customers must be able to say no.
+export const STOP = "(Reminder band karne ke liye STOP likhein)";
+
+const shopLink = (slug: string) => `${window.location.origin}/s/${slug}`;
+
+export function daysLeft(day: string, today: string): string {
+  const days = daysBetween(today, day);
+  if (days === 0) return "aaj";
+  if (days === 1) return "kal";
+  return days > 0 ? `${days} din baaki` : `${-days} din pehle`;
+}
 
 // The Hinglish WhatsApp text for a reminder. The owner sends it from their own WhatsApp.
-// Names and titles go in on one line, so text saved from a public order can't add lines
-// or turn the message around.
-export function reminderMessage(input: ReminderInput): string {
-  const r = {
-    ...input,
-    customerName: oneLine(input.customerName),
-    businessName: oneLine(input.businessName),
-    title: oneLine(input.title),
+export function reminderMessage(r: ReminderInput): string {
+  const day = (r.kind === "amc" && r.amcEndsOn) || r.dueDate;
+  const values: Values = {
+    customer: r.customerName,
+    shop: r.shop.name,
+    item: r.title,
+    last_date: r.lastOn && formatDay(r.lastOn, r.today),
+    due_date: formatDay(day, r.today),
+    days_left: daysLeft(day, r.today),
+    amount: r.amountPaise ? formatPaise(r.amountPaise) : null,
+    upi: r.shop.upi_id,
+    link: shopLink(r.shop.slug),
   };
-  const hello = `Namaste ${r.customerName} ji, ${r.businessName} se.`;
-  switch (r.kind) {
-    case "reorder":
-      return `${hello} Aapka ${r.title} khatam hone wala hoga. Bhej dun? Reply karke bata dijiye. ${STOP}`;
-    case "service":
-      return `${hello} Aapke ${r.title} ki service due hai. Kis din technician bhejun? ${STOP}`;
-    case "amc": {
-      const endsOn = r.amcEndsOn ?? r.dueDate;
-      const when = formatDay(endsOn, r.today);
-      const ends = endsOn < r.today ? `${when} ko khatam ho gaya hai` : `${when} ko khatam ho raha hai`;
-      return `${hello} Aapke ${r.title} ka AMC ${ends}. Renew karwana hai? Reply karke bata dijiye. ${STOP}`;
-    }
-    case "payment": {
-      const amount = r.amountPaise ? ` ${formatPaise(r.amountPaise)} ka` : "";
-      const how = r.upiId ? ` UPI (${r.upiId}) ya cash se` : "";
-      return `${hello} Aapka${amount} payment baaki hai. Jab suvidha ho,${how} de dijiye. Dhanyavaad! ${STOP}`;
-    }
-    case "custom":
-      return `${hello} Yaad dila rahe hain: ${r.title}. ${STOP}`;
-  }
+  const text =
+    r.kind === "custom"
+      ? "Namaste {customer} ji, {shop} se.\n\nYaad dila rahe hain: {item} ({due_date}).\n[Hamara page: {link}]\nDhanyavaad! 🙏"
+      : templateText(r.kind, r.shop.message_templates);
+  return `${renderTemplate(text, values)}\n\n${STOP}`;
+}
+
+type OrderForMessage = {
+  id: string;
+  created_at: string;
+  customer_name: string;
+  total_paise: number;
+  items: { name: string; qty: number }[];
+};
+
+// Messages about one order: received, payment still to come, payment received.
+export function orderNote(id: Extract<TemplateId, "order" | "payment" | "paid">, o: OrderForMessage, amountPaise: number, shop: Sender, today: string): string {
+  const code = o.id.slice(0, 6).toUpperCase();
+  const names = o.items.slice(0, 8).map((i) => `${i.name} x ${i.qty}`);
+  const more = o.items.length - names.length;
+  const text = renderTemplate(templateText(id, shop.message_templates), {
+    customer: o.customer_name,
+    shop: shop.name,
+    order: code,
+    item: id === "payment" ? `order #${code}` : names.join(", ") + (more > 0 ? ` aur ${more} aur` : ""),
+    amount: amountPaise > 0 ? formatPaise(amountPaise) : null,
+    last_date: formatDay(new Date(new Date(o.created_at).getTime() + 330 * 60_000).toISOString().slice(0, 10), today),
+    upi: shop.upi_id,
+    link: shopLink(shop.slug),
+  });
+  return id === "payment" ? `${text}\n\n${STOP}` : text;
 }
 
 // Opens WhatsApp with the message filled in. Nothing is sent until the owner taps send.
 export function whatsappLink(phone: string, message: string): string {
   return `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
 }
+
+// WhatsApp's own "choose a chat" screen, for sharing the shop's link.
+export const whatsappShare = (message: string) => `https://wa.me/?text=${encodeURIComponent(message)}`;

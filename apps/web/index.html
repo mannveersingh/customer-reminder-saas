@@ -3,23 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- The %…% values come from src/config.ts and src/index.css (see vite.config.ts). -->
-    <title>%APP_TITLE%</title>
-    <meta name="description" content="%APP_DESCRIPTION%" />
     <meta name="theme-color" content="%THEME_COLOR%" />
+    <!-- Title, description, canonical link and link-preview tags: src/lib/head.ts writes them
+         here at build time (home page and the other public pages) and, for shop pages, in
+         src/edge/worker.ts. WhatsApp and Facebook read them without running JavaScript. -->
+    <!--head-->
+    <!--/head-->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <!-- Link previews (WhatsApp, Facebook, X). Add og:image and og:url once the domain is final. -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="%APP_NAME%" />
-    <meta property="og:title" content="%APP_TITLE%" />
-    <meta property="og:description" content="%APP_DESCRIPTION%" />
-    <meta property="og:locale" content="en_IN" />
-    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+    <!-- Home screen app (vite.config.ts makes the manifest). Left out of shop pages: a shop's
+         customer has no use for the shopkeeper's app. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="%APP_NAME%" />
   </head>
   <body class="bg-white text-gray-900 antialiased">
     <!-- Shown until the app starts, so a slow or failed download is never a blank page. -->
     <div id="root">
-      <p class="p-10 text-center text-lg text-gray-600">Loading…</p>
+      <p class="p-10 text-center text-lg text-gray-600">Khul raha hai…</p>
       <p class="late px-4 text-center text-lg text-gray-600">
         Page nahi khul raha? Internet check karo aur <a href="" class="font-semibold text-accent underline">phir try karo</a>.
       </p>

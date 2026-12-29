@@ -5,14 +5,14 @@ import { buttonClass } from "../components/ui";
 import { APP_NAME, APP_TAGLINE } from "../config";
 import { hasSavedSession } from "../lib/savedSession";
 import { demoWhatsappLink } from "../lib/site";
-import { usePageTitle } from "../lib/usePageTitle";
+import { usePublicPage } from "../lib/usePageTitle";
 
 // Everything below the first screen is a separate file that loads after the top is on
 // screen, so the page opens quickly on slow phones and networks.
 const LandingMore = lazy(() => import("./LandingMore"));
 
 export default function Landing() {
-  usePageTitle();
+  usePublicPage("/");
   const location = useLocation();
   // Opening the site with a saved login (e.g. from the home screen) goes to the dashboard.
   // Coming here from a link inside the site shows the page.

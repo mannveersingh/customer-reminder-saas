@@ -31,10 +31,10 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
     title: due.title,
     dueDate: due.due_date,
     amcEndsOn: due.asset?.amc_expires_on,
+    lastOn: due.last_on ?? due.asset?.last_service_on,
     amountPaise: due.amount_paise,
     customerName: customer.name,
-    businessName: business.name,
-    upiId: business.upi_id,
+    shop: business,
     today,
   });
 
@@ -43,12 +43,12 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
     setError("");
     const { due: saved, error } = await updateDue(business.id, due.id, changes);
     setBusy(false);
-    if (error || !saved) return setError(error ? dbErrorMessage(error) : "Could not save. Please try again.");
+    if (error || !saved) return setError(error ? dbErrorMessage(error) : "Save nahi hua. Phir try karo.");
     setMode("actions");
-    if (changes.status === "done") toast("Marked done.");
-    else if (changes.status === "dismissed") toast("Dismissed.");
-    else if (changes.status === "snoozed" && changes.due_date) toast(`Snoozed till ${formatDay(changes.due_date, today)}.`);
-    onChange(saved);
+    if (changes.status === "done") toast("Ho gaya.");
+    else if (changes.status === "dismissed") toast("Hata diya.");
+    else if (changes.status === "snoozed" && changes.due_date) toast(`${formatDay(changes.due_date, today)} ko phir yaad dilayenge.`);
+    onChange({ ...saved, last_on: due.last_on });
   }
 
   return (
@@ -72,7 +72,7 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
 
       {(customer.opt_out_reminders || due.status !== "pending") && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {customer.opt_out_reminders && <Badge>Opted out</Badge>}
+          {customer.opt_out_reminders && <Badge>Reminder band (STOP)</Badge>}
           {due.status === "sent" && due.sent_at && <Badge tone="green">Sent {formatTime(due.sent_at)}</Badge>}
           {due.status === "snoozed" && <Badge tone="amber">Snoozed</Badge>}
         </div>
@@ -86,7 +86,7 @@ export function DueCard({ due, business, today, onChange, showCustomer = true }:
 
       {mode === "snooze" && (
         <div className="mt-3">
-          <p className="mb-2 text-base font-semibold">Remind again on</p>
+          <p className="mb-2 text-base font-semibold">Kab yaad dilayein?</p>
           <div className="grid grid-cols-3 gap-2">
             <Button size="sm" variant="secondary" onClick={() => save({ status: "snoozed", due_date: addDays(today, 1) })} disabled={busy}>
               Tomorrow

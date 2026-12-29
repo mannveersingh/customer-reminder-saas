@@ -50,11 +50,10 @@ export default function Orders() {
       {monthLimit !== null && month.data !== undefined && (
         month.data >= monthLimit ? (
           <Alert tone="warning">
-            This month's {monthLimit} online orders are used up, so your shop page can't take new orders until the 1st.{" "}
+            Is mahine ke {monthLimit} online orders poore ho gaye. 1 tareekh tak naye order nahi aayenge.{" "}
             <Link to="/dashboard/plans" className="font-semibold underline">
-              Upgrade your plan
-            </Link>{" "}
-            to take more.
+              Plan upgrade karo
+            </Link>, order aate rahenge.
           </Alert>
         ) : (
           <p className="mb-3 text-sm text-gray-600">
@@ -121,7 +120,7 @@ export default function Orders() {
 
       {list.data?.rows.length === 0 &&
         (status === "all" ? (
-          <EmptyState title="No orders yet." hint="Share your shop link so customers can order:">
+          <EmptyState title="Abhi koi order nahi aaya." hint="Dukaan ka link customers ko bhejo:">
             <CopyLink url={publicLink(business.slug)} />
           </EmptyState>
         ) : (

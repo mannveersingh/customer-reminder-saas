@@ -35,6 +35,9 @@ const saved: EmailOrder = {
   utr_last4: null,
   customer_email: "buyer@example.com",
   owner_email: "owner@example.com",
+  slug: "sharma-kirana",
+  paid_online: false,
+  online_payment: null,
 };
 
 type Answers = { order?: Partial<EmailOrder> | null; zepto?: (n: number) => Response; begin?: unknown; claim?: Response };
@@ -343,9 +346,9 @@ describe("email helpers", () => {
 });
 
 describe("email templates", () => {
-  const KINDS: EmailKind[] = ["order_placed_owner", "order_placed_customer", "payment_claimed", "payment_verified", "order_confirmed", "order_delivered", "order_cancelled"];
+  const KINDS: EmailKind[] = ["order_placed_owner", "order_placed_customer", "payment_claimed", "payment_verified", "payment_received_owner", "order_confirmed", "order_delivered", "order_cancelled"];
   const SITE = "https://linkifykart.com";
-  const render = (kind: EmailKind, order: Partial<EmailOrder> = {}) => orderEmail(kind, { ...saved, ...order }, SITE, "sharma-kirana");
+  const render = (kind: EmailKind, order: Partial<EmailOrder> = {}) => orderEmail(kind, { ...saved, ...order }, SITE);
 
   it.each(KINDS)("%s: brand, shop, items, total and footer, in HTML and in plain text", (kind) => {
     const { subject, html, text } = render(kind);

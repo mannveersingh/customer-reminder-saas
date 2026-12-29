@@ -35,13 +35,12 @@ export default function ForgotPassword() {
   if (sentTo) {
     return (
       <Screen>
-        <Heading title="Check your email" hint="Email mein password reset ka link bheja hai." />
+        <Heading title="Apna email dekho" hint="Email mein password reset ka link bheja hai." />
         <p className="mb-8 text-lg">
-          If <strong className="break-all">{sentTo}</strong> has an account, we have sent a link to set a new password.
-          Check your Spam folder too.
+          Agar <strong className="break-all">{sentTo}</strong> ka account hai, to humne naya password set karne ka link bhej diya hai. Spam folder bhi dekho.
         </p>
         <Link to="/login" className={buttonClass("secondary")}>
-          Back to login
+          Login par jao
         </Link>
       </Screen>
     );
@@ -49,18 +48,18 @@ export default function ForgotPassword() {
 
   return (
     <Screen>
-      <Heading title="Forgot password?" hint="Email daalo, hum naya password set karne ka link bhejenge." />
+      <Heading title="Password bhool gaye?" hint="Email daalo, hum naya password set karne ka link bhejenge." />
       {formError && <Alert tone="error">{formError}</Alert>}
       <form onSubmit={onSubmit} noValidate>
         <TextField label="Email" name="email" type="email" inputMode="email" autoComplete="email" error={errors.email} />
         {captcha.widget}
         <Button type="submit" disabled={busy || captcha.waitText !== null}>
-          {busy ? "Sending…" : (captcha.waitText ?? "Send reset link")}
+          {busy ? "Bhej rahe hain…" : (captcha.waitText ?? "Link bhejo")}
         </Button>
       </form>
       <p className="mt-6 text-center text-base">
         <Link to="/login" className="inline-block py-2 font-medium text-accent underline">
-          Back to login
+          Login par jao
         </Link>
       </p>
     </Screen>

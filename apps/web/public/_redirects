@@ -4,16 +4,13 @@
 # is how mistyped links reach the app's 404 page. These rules keep the real pages working even
 # if a 404.html is ever added. The usual "/* /index.html 200" can't be used: Pages rejects it
 # as an infinite loop. Files such as /assets/*, /favicon.svg and /robots.txt aren't listed, so
-# they are served as they are.
+# they are served as they are. The public pages (/pricing, /login ...) aren't listed either: the
+# build makes a file for each, with its own title and link preview (see vite.config.ts).
 /dashboard        /  200
 /admin            /  200
 /onboarding       /  200
-/login            /  200
-/signup           /  200
 /forgot-password  /  200
 /reset-password   /  200
-/privacy          /  200
-/terms            /  200
 /s                /  200
 # Wildcards last (Pages checks exact paths faster).
 /dashboard/*      /  200

@@ -3,6 +3,7 @@ import { Route, Routes, useLocation, useNavigationType } from "react-router-dom"
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Loading } from "./components/ui";
 import Landing from "./pages/Landing";
+import { FaqPage, PricingPage } from "./pages/InfoPages";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 
@@ -28,6 +29,8 @@ export default function App() {
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/faq" element={<FaqPage />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route

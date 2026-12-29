@@ -12,7 +12,7 @@ export function must<T>(result: { data: T | null; error: PostgrestError | null }
 
 function errorText(error: unknown) {
   if (error && typeof error === "object" && "code" in error) return dbErrorMessage(error as PostgrestError);
-  return "Something went wrong. Please try again.";
+  return "Kuch gadbad hui. Phir try karo.";
 }
 
 // Loads a page's data, and again whenever `key` changes. `key` must describe every

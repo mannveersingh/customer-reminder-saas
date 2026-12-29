@@ -75,7 +75,7 @@ function DueForm({ initialCustomer }: { initialCustomer: Customer | null }) {
   const info = kind ? DUE_KINDS[kind] : null;
   return (
     <>
-      <Heading title="Add due" hint="Customer ko kab aur kis baat ki yaad dilani hai?" />
+      <Heading title="Reminder jodo" hint="Customer ko kab aur kis baat ki yaad dilani hai?" />
       {formError && <Alert tone="error">{formError}</Alert>}
       <form onSubmit={onSubmit} noValidate>
         <CustomerPicker businessId={business.id} value={customer} onChange={setCustomer} error={errors.customer_id} />
@@ -122,7 +122,7 @@ function DueForm({ initialCustomer }: { initialCustomer: Customer | null }) {
         )}
 
         <TextField
-          label="Due date"
+          label="Kis din?"
           type="date"
           value={dueDate}
           onChange={(e) => setDueDate(e.target.value)}
@@ -137,7 +137,7 @@ function DueForm({ initialCustomer }: { initialCustomer: Customer | null }) {
         </div>
 
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save due"}
+          {busy ? "Save ho raha hai…" : "Save due"}
         </Button>
       </form>
     </>

@@ -199,7 +199,7 @@ export function JobCard({ job, business, today, showCustomer = true, onChanged }
         <div className="mt-3 rounded-xl border border-gray-300 p-3">
           {job.amount_paise === 0 ? (
             <>
-              <p className="mb-2 text-base font-semibold">No charge for this job.</p>
+              <p className="mb-2 text-base font-semibold">Is job ka koi charge nahi.</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button size="sm" onClick={() => finish(0)} disabled={busy}>
                   Mark done
@@ -211,7 +211,7 @@ export function JobCard({ job, business, today, showCustomer = true, onChanged }
             </>
           ) : choice === null ? (
             <>
-              <p className="mb-2 text-base font-semibold">Payment mila? (Did you get paid?)</p>
+              <p className="mb-2 text-base font-semibold">Payment mila?</p>
               <div className="space-y-2">
                 <Button size="sm" onClick={() => setChoice("full")}>
                   Paid {formatPaise(job.amount_paise)}
@@ -240,7 +240,7 @@ export function JobCard({ job, business, today, showCustomer = true, onChanged }
               )}
               <div className="grid grid-cols-2 gap-2">
                 <Button size="sm" type="submit" disabled={busy}>
-                  {busy ? "Saving…" : "Save"}
+                  {busy ? "Save ho raha hai…" : "Save"}
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setChoice(null)} disabled={busy}>
                   Back
@@ -254,7 +254,7 @@ export function JobCard({ job, business, today, showCustomer = true, onChanged }
       {mode === "cancel" && (
         <form onSubmit={onCancel} noValidate className="mt-3 rounded-xl border border-gray-300 p-3">
           <TextArea
-            label="Why cancel? (Kyun cancel?)"
+            label="Kyun cancel?"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             maxLength={200}
@@ -263,7 +263,7 @@ export function JobCard({ job, business, today, showCustomer = true, onChanged }
           />
           <div className="grid grid-cols-2 gap-2">
             <Button size="sm" type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Cancel job"}
+              {busy ? "Save ho raha hai…" : "Cancel job"}
             </Button>
             <Button size="sm" variant="secondary" onClick={back} disabled={busy}>
               Back
@@ -292,7 +292,7 @@ export function JobCard({ job, business, today, showCustomer = true, onChanged }
           <TextField label="Amount received" prefix="₹" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           <div className="grid grid-cols-2 gap-2">
             <Button size="sm" type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Save"}
+              {busy ? "Save ho raha hai…" : "Save"}
             </Button>
             <Button size="sm" variant="secondary" onClick={back} disabled={busy}>
               Back

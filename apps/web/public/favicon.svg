@@ -1,5 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- PLACEHOLDER icon (a bell). Replace with the real brand icon once the brand is final. -->
+  <!-- The brand mark: an "L" that is also a cart. Same shape as src/components/Logo.tsx and the PNG icons. -->
   <rect width="64" height="64" rx="14" fill="#15803d"/>
-  <path fill="#fff" d="M32 13a3 3 0 0 0-3 3v1.6A13 13 0 0 0 19 30.3V38l-4 5v2h34v-2l-4-5v-7.7a13 13 0 0 0-10-12.7V16a3 3 0 0 0-3-3zm-5.5 34a5.5 5.5 0 0 0 11 0z"/>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="6" d="M14 14h8v28h26"/>
+    <path stroke-width="4.5" fill="#fff" d="M30 22h20l-4 11H30z"/>
+  </g>
+  <circle cx="27" cy="51.5" r="3.6" fill="#fff"/>
+  <circle cx="43" cy="51.5" r="3.6" fill="#fff"/>
 </svg>

@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { CopyLink, PlanInfo } from "../../components/BusinessFields";
-import UpiQr from "../../components/UpiQr";
+import QrCode from "../../components/QrCode";
 import { Alert, Badge, Button, buttonClass, Card, Heading, Loading, TextField } from "../../components/ui";
 import { PLATFORM_UPI_ID } from "../../config";
 import { effectivePlan, useCurrentBusiness, type Plan } from "../../lib/business";
@@ -34,17 +34,17 @@ export default function Plans() {
   return (
     <>
       <Heading title="Plans" hint={SECTIONS.plans.hint} />
-      <Card title="Your plan">
+      <Card title="Aapka plan">
         <PlanInfo plan={business.plan} expiresAt={business.plan_expires_at} />
       </Card>
 
-      <h2 className="mb-3 text-lg font-bold">Compare plans</h2>
+      <h2 className="mb-3 text-lg font-bold">Saare plans</h2>
       <ul className="mb-6 space-y-3">
         {PLAN_LIMITS.map((l) => (
           <li key={l.plan} className={`rounded-2xl border-2 p-4 ${l.plan === current ? "border-accent" : "border-gray-200"}`}>
             <div className="flex items-start justify-between gap-3">
               <p className="text-xl font-bold">{PLAN_NAMES[l.plan]}</p>
-              {l.plan === current && <Badge tone="green">Current plan</Badge>}
+              {l.plan === current && <Badge tone="green">Aapka plan</Badge>}
             </div>
             <p className="mt-1 text-base font-semibold">
               {l.plan === "free"
@@ -65,7 +65,7 @@ export default function Plans() {
         ))}
       </ul>
       <p className="-mt-3 mb-6 text-sm text-gray-600">
-        If a paid plan ends, Free limits apply until you renew. Nothing is deleted.
+        Paid plan khatam hone par Free plan ki limit lagti hai. Aapka data delete nahi hota.
       </p>
 
       {PLAN_PAYMENTS_ON ? (
@@ -75,12 +75,12 @@ export default function Plans() {
           onSent={history.reload}
         />
       ) : (
-        <Alert>Online payment for plans is not set up yet. Please contact support to upgrade.</Alert>
+        <Alert>Plan ka online payment abhi chalu nahi hai. Upgrade ke liye support se baat karo.</Alert>
       )}
 
       {history.loading && !history.data && <Loading />}
       {history.data && history.data.length > 0 && (
-        <Card title="Your plan payments">
+        <Card title="Aapke plan payments">
           <ul className="divide-y divide-gray-200">
             {history.data.map((p) => (
               <li key={p.id} className="py-3">
@@ -133,7 +133,7 @@ function Upgrade({ pending, defaultPlan, onSent }: UpgradeProps) {
     try {
       setShot(await prepareScreenshot(file));
     } catch {
-      setErrors((x) => ({ ...x, shot: "Could not read this image. Please try another one." }));
+      setErrors((x) => ({ ...x, shot: "Ye photo nahi khuli. Koi aur photo chuno." }));
     }
     setShotState("idle");
   }
@@ -160,20 +160,19 @@ function Upgrade({ pending, defaultPlan, onSent }: UpgradeProps) {
   if (sent) {
     return (
       <Alert tone="success">
-        <strong>Payment sent for checking.</strong> We verify every payment and switch on your plan within 24 hours. Payment
-        check karke 24 ghante ke andar plan chalu kar denge.
+        <strong>Payment ki jaankari mil gayi.</strong> Hum check karke 24 ghante ke andar plan chalu kar denge.
         <Button variant="secondary" size="sm" className="mt-3" onClick={() => setSent(false)}>
-          Send another payment
+          Ek aur payment bhejo
         </Button>
       </Alert>
     );
   }
 
   return (
-    <Card title="Upgrade or renew">
-      {pending && <Alert tone="warning">You have a payment waiting to be checked. You don't need to pay again.</Alert>}
+    <Card title="Upgrade ya renew karo">
+      {pending && <Alert tone="warning">Aapka ek payment check ho raha hai. Dobara pay mat karo.</Alert>}
 
-      <p className="mb-1 text-base font-medium">1. Choose a plan</p>
+      <p className="mb-1 text-base font-medium">1. Plan chuno</p>
       <div className="mb-2 grid grid-cols-2 gap-2">
         {(["lite", "pro"] as const).map((p) => (
           <Button key={p} size="sm" variant={plan === p ? "primary" : "secondary"} aria-pressed={plan === p} onClick={() => setPlan(p)}>
@@ -196,8 +195,8 @@ function Upgrade({ pending, defaultPlan, onSent }: UpgradeProps) {
         Pay {formatPaise(amount)} via UPI
       </a>
       <div className="mb-3 flex flex-col items-center rounded-2xl border border-gray-200 p-4">
-        <UpiQr value={platformUpiLink(plan, period, business.slug)} />
-        <p className="mt-2 text-sm text-gray-600">Or scan with any UPI app, or pay to this UPI ID:</p>
+        <QrCode value={platformUpiLink(plan, period, business.slug)} label="UPI payment QR code" />
+        <p className="mt-2 text-sm text-gray-600">Ya kisi bhi UPI app se scan karo, ya is UPI ID par pay karo:</p>
       </div>
       <CopyLink url={PLATFORM_UPI_ID} what="UPI ID" />
 
@@ -228,9 +227,9 @@ function Upgrade({ pending, defaultPlan, onSent }: UpgradeProps) {
           {errors.shot && <p className="mt-1 text-sm font-medium text-red-700">{errors.shot}</p>}
         </div>
         <Button type="submit" disabled={busy || shotState === "working"}>
-          {busy ? "Sending…" : "Submit payment"}
+          {busy ? "Bhej rahe hain…" : "Submit payment"}
         </Button>
-        <p className="mt-2 text-sm text-gray-600">We check every payment and switch on your plan within 24 hours.</p>
+        <p className="mt-2 text-sm text-gray-600">Hum payment check karke 24 ghante ke andar plan chalu karte hain.</p>
       </form>
     </Card>
   );

@@ -5,9 +5,11 @@ import { Alert, Button, Heading, Screen, TextField } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { authErrorMessage } from "../lib/errors";
 import { supabase } from "../lib/supabase";
+import { usePublicPage } from "../lib/usePageTitle";
 import { fieldErrors, loginSchema, type FieldErrors } from "../lib/validation";
 
 export default function Login() {
+  usePublicPage("/login");
   const { session } = useAuth();
   const location = useLocation();
   const captcha = useCaptcha();
@@ -59,12 +61,12 @@ export default function Login() {
       </form>
       <div className="mt-6 space-y-4 text-center text-base">
         <Link to="/forgot-password" className="inline-block py-2 font-medium text-accent underline">
-          Forgot password?
+          Password bhool gaye?
         </Link>
         <p>
-          New here?{" "}
+          Naye ho?{" "}
           <Link to="/signup" className="inline-block py-2 font-medium text-accent underline">
-            Create an account
+            Free account banao
           </Link>
         </p>
       </div>

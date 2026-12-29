@@ -18,15 +18,19 @@ import Dues from "./pages/dashboard/Dues";
 import JobFormPage from "./pages/dashboard/JobForm";
 import Jobs from "./pages/dashboard/Jobs";
 import DashboardLayout from "./pages/dashboard/Layout";
+import Messages from "./pages/dashboard/Messages";
 import More from "./pages/dashboard/More";
 import OrderDetail from "./pages/dashboard/OrderDetail";
 import Orders from "./pages/dashboard/Orders";
+import PaymentConnect from "./pages/dashboard/PaymentConnect";
 import PaymentFormPage from "./pages/dashboard/PaymentForm";
 import Payments from "./pages/dashboard/Payments";
 import Plans from "./pages/dashboard/Plans";
 import ProductFormPage from "./pages/dashboard/ProductForm";
 import Products from "./pages/dashboard/Products";
 import Settings from "./pages/dashboard/Settings";
+import ShareShop from "./pages/dashboard/ShareShop";
+import ShopProfile from "./pages/dashboard/ShopProfile";
 import Today from "./pages/dashboard/Today";
 import ForgotPassword from "./pages/ForgotPassword";
 import Login from "./pages/Login";
@@ -118,6 +122,10 @@ function Pages() {
           <Route path="payments" element={<Payments />} />
           <Route path="payments/new" element={<PaymentFormPage />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="settings/profile" element={<ShopProfile />} />
+          <Route path="settings/share" element={<ShareShop />} />
+          <Route path="settings/payment" element={<PaymentConnect />} />
+          <Route path="settings/messages" element={<Messages />} />
           <Route path="plans" element={<Plans />} />
           <Route path="more" element={<More />} />
         </Route>

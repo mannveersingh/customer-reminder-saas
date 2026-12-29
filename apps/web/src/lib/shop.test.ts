@@ -38,8 +38,8 @@ describe("photos", () => {
   });
 
   it("explains a full photo space instead of blaming the internet", () => {
-    expect(uploadErrorMessage({ message: "new row violates row-level security policy" })).toContain("photo space is full");
-    expect(uploadErrorMessage({ message: "Failed to fetch" })).toContain("check your internet");
+    expect(uploadErrorMessage({ message: "new row violates row-level security policy" })).toContain("photo jagah bhar gayi");
+    expect(uploadErrorMessage({ message: "Failed to fetch" })).toContain("Internet check");
   });
 
   it("keeps the small copy next to the photo", () => {
@@ -56,7 +56,7 @@ describe("shop orders", () => {
     type: "shop",
     whatsapp_number: "9000000001",
     upi_id: null,
-    is_open: true,
+    is_open: true, city: null, category: null, address: null, logo_path: null, cover_path: null, opens_at: null, closes_at: null, weekly_off: null, list_in_search: true, online_payment: null,
   };
 
   it("sends the same request id again for the same order (no duplicate orders)", () => {
@@ -165,7 +165,7 @@ describe("order errors on the shop page", () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
     const result = await send();
     expect(result).toEqual({ ok: false, failure: { status: 0, error: ORDER_MESSAGES.network, code: "network" } });
-    expect(ORDER_MESSAGES.network).toContain("internet");
+    expect(ORDER_MESSAGES.network).toContain("Internet");
   });
 
   it("calls a failed security check a security check, never an internet problem", async () => {

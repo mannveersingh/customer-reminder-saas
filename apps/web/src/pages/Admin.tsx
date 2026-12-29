@@ -156,7 +156,7 @@ function PendingCard({ payment: p, screenshot, today, onDone }: CardProps) {
     setError("");
     const { result, error } = await reviewPlanPayment(p.id, verify, note);
     setBusy(false);
-    if (error || !result) return setError(error ? dbErrorMessage(error) : "Could not save.");
+    if (error || !result) return setError(error ? dbErrorMessage(error) : "Save nahi hua. Phir try karo.");
     onDone(
       verify && result.plan_expires_at
         ? `Verified. ${name} is on ${PLAN_NAMES[p.plan]} till ${formatDay(dayOf(result.plan_expires_at), today)}.`

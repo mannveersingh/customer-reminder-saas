@@ -13,10 +13,12 @@ export default function Amc() {
   const { business } = useCurrentBusiness();
   const today = todayIST();
   const page = useLoad(`amc:${business.id}:${today}`, async () => {
-    const assets = await amcEnding(business.id, today);
+    const all = await amcEnding(business.id, today);
+    // Customers who said STOP are not in a list for sending reminders.
+    const assets = all.filter((a) => !a.customer.opt_out_reminders);
     // The machine's open AMC reminder, so "Message bheja?" can mark it sent.
     const dues = assets.length > 0 ? await openDues(business.id, { kind: "amc" }) : [];
-    return { assets, dues };
+    return { assets, dues, optedOut: all.length - assets.length };
   });
 
   const dueFor = (assetId: string) => page.data?.dues.find((d) => d.asset?.id === assetId);
@@ -36,7 +38,7 @@ export default function Amc() {
       {page.error && <PageError message={page.error} onRetry={page.reload} />}
       {page.data?.assets.length === 0 && (
         <EmptyState
-          title={`No AMC ends in the next ${AMC_WINDOW_DAYS} days.`}
+          title={`Agle ${AMC_WINDOW_DAYS} din mein koi AMC khatam nahi ho raha.`}
           hint="Machine mein AMC ki end date daalo, reminder apne aap banega."
         />
       )}
@@ -55,8 +57,8 @@ export default function Amc() {
               amcEndsOn: ends,
               amountPaise: null,
               customerName: asset.customer.name,
-              businessName: business.name,
-              upiId: business.upi_id,
+              lastOn: asset.last_service_on,
+              shop: business,
               today,
             });
             return (
@@ -76,29 +78,29 @@ export default function Amc() {
                   </p>
                 </div>
                 <p className="mt-1 text-sm text-gray-600">AMC ends {formatDay(ends, today)}</p>
-                {(asset.customer.opt_out_reminders || due?.status === "sent") && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {asset.customer.opt_out_reminders && <Badge>Opted out</Badge>}
-                    {due?.status === "sent" && due.sent_at && <Badge tone="green">Sent {formatTime(due.sent_at)}</Badge>}
+                {due?.status === "sent" && due.sent_at && (
+                  <div className="mt-2">
+                    <Badge tone="green">Sent {formatTime(due.sent_at)}</Badge>
                   </div>
                 )}
                 <div className="mt-3 space-y-2">
-                  {!asset.customer.opt_out_reminders && (
-                    <ReminderButton
-                      phone={asset.customer.phone}
-                      message={message}
-                      label="WhatsApp renewal reminder"
-                      onSent={due ? () => markSent(due) : undefined}
-                    />
-                  )}
+                  <ReminderButton
+                    phone={asset.customer.phone}
+                    message={message}
+                    label="WhatsApp par renewal ka message"
+                    onSent={due ? () => markSent(due) : undefined}
+                  />
                   <Link to={`/dashboard/machines/${asset.id}`} className={buttonClass("secondary", "", "sm")}>
-                    Renewed? Update AMC date
+                    Renew ho gaya? Nayi date daalo
                   </Link>
                 </div>
               </li>
             );
           })}
         </ul>
+      )}
+      {page.data && page.data.optedOut > 0 && (
+        <p className="mt-4 text-base text-gray-600">{page.data.optedOut} aur AMC un customers ke hain jinhone reminder band karwaya hai (STOP).</p>
       )}
     </>
   );

@@ -10,7 +10,7 @@ All services below have free tiers. Never paste real keys into git, chat, or cod
    - **Project URL** (used as `SUPABASE_URL` / `VITE_SUPABASE_URL`)
    - **publishable** key `sb_publishable_...` or the legacy **anon** key (used as `VITE_SUPABASE_ANON_KEY`, safe for the browser)
    - **secret** key `sb_secret_...` or the legacy **service_role** key (used as `SUPABASE_SERVICE_ROLE_KEY`, **secret**, Worker only). Supabase retires the legacy keys in early 2027, so prefer the new ones.
-3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql`, `0008_email_notifications.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules; `0006` creates the private `plan-payment-proofs` bucket for payment screenshots; `0007` adds the fixes from the security audit (`docs/SECURITY-AUDIT.md`); `0008` adds order emails and the UPI payment check.
+3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql`, `0008_email_notifications.sql`, `0009_brand_product.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules; `0006` creates the private `plan-payment-proofs` bucket for payment screenshots; `0007` adds the fixes from the security audit (`docs/SECURITY-AUDIT.md`); `0008` adds order emails and the UPI payment check; `0009` adds the shop profile, WhatsApp message templates and online payment through each shop's own Razorpay account.
 4. Auth settings:
    - [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration): set **Site URL** to `http://localhost:5173` while developing (your Pages URL later). Add `http://localhost:5173/**` to **Redirect URLs**, and later `https://your-pages-domain/**`. Confirmation and password reset emails link back to these.
    - [Email provider](https://supabase.com/dashboard/project/_/auth/providers?provider=Email): set **Minimum password length** to 8, so the server enforces the same rule as the app, and **Password requirements** to **Letters and digits**. Keep **Confirm email** on for real users: it also stops signup from telling strangers which emails have an account. For quick local testing you can turn it off on a test project; signup then logs in straight away.
@@ -44,6 +44,7 @@ Repo: https://github.com/mannveersingh/customer-reminder-saas
 | `ALLOWED_ORIGINS` | `apps/api/.dev.vars`, Worker secret | No | Comma-separated, e.g. `https://customer-reminder-saas.pages.dev`. Empty = the API accepts no browser origin, so every shop order fails with "Order could not be sent" |
 | `ZEPTOMAIL_API_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Order emails (4.5). Empty = no emails; orders work as before |
 | `EMAIL_FROM` | `apps/api/.dev.vars`, Worker secret | No | The sender address: `orders@linkifykart.com`. Its domain must be verified in Zoho CPaaS. The sender name is always `APP_NAME` |
+| `PAYMENT_ENCRYPTION_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Encrypts the shops' Razorpay keys (4.11). Empty = shops can't connect Razorpay; UPI ID + UTR works as before |
 | `CLOUDFLARE_API_TOKEN` | GitHub environment `production` secret | **Yes** | For the deploy workflow only |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub environment `production` secret | No | For the deploy workflow only |
 
@@ -155,8 +156,11 @@ Do 4.1 to 4.6 once, in this order. Each step needs your accounts, so you do it b
 
 What the build adds by itself:
 
-- `apps/web/public/_redirects`: the app's pages (for example `/dashboard/customers` or `/s/your-shop`) are answered with `index.html`, so opening a link or reloading works. Other unknown paths also get the app, which shows its 404 page.
-- `apps/web/public/_headers`: a Content Security Policy that lets the browser load from and talk to only this site, your Supabase project, your Worker and Cloudflare Turnstile. The exact Supabase and Worker addresses are filled in from `VITE_SUPABASE_URL` and `VITE_API_URL` at build time. It also sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone and location, and frame protection (`X-Frame-Options: DENY` and `frame-ancestors 'none'`). Files in `/assets/` have a content hash in their names, so phones may cache them for a year.
+- `apps/web/public/_redirects`: the app's own pages (for example `/dashboard/customers`) are answered with `index.html`, so opening a link or reloading works. Other unknown paths also get the app, which shows its 404 page.
+- `pricing.html`, `faq.html`, `signup.html`, `login.html`, `privacy.html`, `terms.html`: copies of `index.html`, each with its own title, description, canonical link and link preview (`apps/web/src/lib/meta.ts`). Also `robots.txt` and `manifest.webmanifest`.
+- `_worker.js` (from `apps/web/src/edge/worker.ts`): puts the shop's name, photo and Google data into the HTML of `/s/<link>`, because WhatsApp and Facebook don't run JavaScript, and makes `/sitemap.xml`. It holds only public values. `_routes.json` sends only these addresses to it, so everything else stays free static files. The free plan has 100,000 such requests a day, shared with the order Worker. In the Pages project, **Settings > Runtime > Fail open / closed**, choose **Fail open**: above the limit, shop pages then still open, only without their own preview.
+- `sw.js` (from `apps/web/src/sw/sw.js`): the installed app's file cache. It keeps only scripts, styles, icons and the empty app page. Never API answers, orders, customers, login or shop pages. A new version waits until the owner taps "Refresh karo".
+- `apps/web/public/_headers`: a Content Security Policy that lets the browser load from and talk to only this site, your Supabase project, your Worker and Cloudflare Turnstile. Shop pages (`/s/*`) may also open Razorpay's payment window. The exact Supabase and Worker addresses are filled in from `VITE_SUPABASE_URL` and `VITE_API_URL` at build time. It also sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone and location, and frame protection (`X-Frame-Options: DENY` and `frame-ancestors 'none'`). Files in `/assets/` have a content hash in their names, so phones may cache them for a year.
 
 ### 4.3 Turnstile widget
 1. Cloudflare, **Turnstile**, **Add widget**.
@@ -265,3 +269,28 @@ The live domain is `linkifykart.com`. To move to another one (say `example.in`):
 8. `apps/web/index.html`: add `og:url` and `og:image`. For a new help address, change `SUPPORT_EMAIL` in both `config.ts` files.
 
 **Database**: run each file in `supabase/migrations/` in the Supabase SQL editor, in order (section 1). Migrations are not run by CI or the deploy.
+6. Change `SITE_URL` in `apps/web/src/config.ts`: canonical links, link previews and the sitemap use it.
+
+### 4.11 Online payment for shops (Razorpay)
+Each shop connects its **own** Razorpay account in **Settings > Payment connect karo**. The money goes from the customer to Razorpay to the shop's bank; it never passes through us.
+
+1. Run `supabase/migrations/0009_brand_product.sql` in the SQL editor **before** deploying this version.
+2. Make a key and store it as a Worker secret. Keep a copy in your password manager:
+   ```bash
+   openssl rand -base64 32
+   cd apps/api
+   npx wrangler secret put PAYMENT_ENCRYPTION_KEY
+   ```
+   Never change it later: the shops' saved keys could then not be read, and every shop would have to connect again. Without it, the page says that online payment isn't available yet, and shops use UPI ID + UTR.
+3. Try it with a shop of your own and Razorpay **Test Mode** keys (`rzp_test_...`). The page is then marked "Test mode — asli paisa nahi aayega", customers still see the UPI ID first, and a test payment never marks an order paid. Then connect with Live Mode keys and pay one small order for real.
+
+How it works:
+
+- The shop's Key Secret and webhook secret are stored encrypted (AES-GCM, `apps/api/src/lib/secretBox.ts`). The Key Secret never comes back to the browser. The webhook secret, which we make, is shown once. Neither is logged. Connecting and disconnecting are written to `audit_log`.
+- An order becomes paid only on Razorpay's own word: a webhook with a correct signature, or the Worker asking Razorpay for the order's payments. The browser is never believed. The Razorpay order id and the amount in paise must match, and the same payment counts once.
+- Shops set up the webhook themselves (the page shows each value with a copy button): events `payment.captured` and `order.paid`, address `https://<worker>/webhooks/razorpay/<id>`. If the Worker's address changes (4.10), each shop must paste the new one.
+- Refunds are made in the shop's Razorpay dashboard. They don't change the order here.
+
+### 4.12 Link previews and Google
+- Check a preview after a shop adds its photo: `curl -s -A "WhatsApp/2.24" https://linkifykart.com/s/<your-link> | grep og:`. WhatsApp and Facebook remember an old preview for some days; Facebook's [Sharing Debugger](https://developers.facebook.com/tools/debug/) fetches it again.
+- Add the site in [Google Search Console](https://search.google.com/search-console) and submit `https://linkifykart.com/sitemap.xml`. It lists the main pages and open-to-search shops. A shop can turn this off with "Google par dikhao" in its profile.

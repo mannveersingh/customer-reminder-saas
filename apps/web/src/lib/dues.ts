@@ -14,12 +14,13 @@ export type DueItem = {
   amount_paise: number | null;
   customer: { id: string; name: string; phone: string; opt_out_reminders: boolean };
   // Set for service and AMC reminders that a machine created.
-  asset: { id: string; amc_expires_on: string | null } | null;
+  asset: { id: string; amc_expires_on: string | null; last_service_on: string | null } | null;
+  last_on?: string | null; // reorder: when the customer last bought it
 };
 
 export const DUE_COLUMNS =
   "id, kind, title, due_date, status, sent_at, amount_paise, " +
-  "customer:customers(id, name, phone, opt_out_reminders), asset:assets(id, amc_expires_on)";
+  "customer:customers!inner(id, name, phone, opt_out_reminders), asset:assets(id, amc_expires_on, last_service_on)";
 
 // Still to be handled. Done and dismissed items drop off the lists.
 export const OPEN_STATUSES: DueStatus[] = ["pending", "sent", "snoozed"];
@@ -29,6 +30,7 @@ export function isOpen(due: DueItem) {
 }
 
 // Open items, earliest first. `until` limits to items due on or before that day.
+// Customers who said STOP are never in these lists; only their own page still shows theirs.
 export async function openDues(
   businessId: string,
   opts: { until?: string; customerId?: string; kind?: DueKind } = {},
@@ -43,8 +45,19 @@ export async function openDues(
     .limit(500);
   if (opts.until) query = query.lte("due_date", opts.until);
   if (opts.customerId) query = query.eq("customer_id", opts.customerId);
+  else query = query.eq("customer.opt_out_reminders", false);
   if (opts.kind) query = query.eq("kind", opts.kind);
-  return must(await query) as unknown as DueItem[];
+  return withLastBought(must(await query) as unknown as DueItem[]);
+}
+
+// Adds the last purchase date, for the message. Without it the message still reads well, so a
+// failure here is no error.
+async function withLastBought(dues: DueItem[]): Promise<DueItem[]> {
+  const ids = dues.filter((d) => d.kind === "reorder").map((d) => d.id);
+  if (ids.length === 0) return dues;
+  const { data } = await supabase.rpc("due_last_bought", { p_due_ids: ids });
+  const last = new Map(((data ?? []) as { due_id: string; last_on: string }[]).map((r) => [r.due_id, r.last_on]));
+  return dues.map((d) => ({ ...d, last_on: last.get(d.id) ?? null }));
 }
 
 // The list after one item changed: done/dismissed items leave, snoozed ones move to their new date.

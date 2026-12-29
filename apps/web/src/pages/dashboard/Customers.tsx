@@ -31,7 +31,7 @@ export default function Customers() {
       ]);
       downloadFile(`customers-${todayIST()}.csv`, csv);
     } catch {
-      setExportError("Could not export. Please check your internet and try again.");
+      setExportError("Export nahi hua. Internet check karo aur phir try karo.");
     }
     setExporting(false);
   }
@@ -44,7 +44,7 @@ export default function Customers() {
     <>
       <Heading title="Customers" hint={SECTIONS.customers.hint} />
       <Link to="/dashboard/customers/new" className={buttonClass()}>
-        + Add customer
+        + Customer jodo
       </Link>
       <div className="mt-3 mb-6 grid grid-cols-2 gap-3">
         <Link to="/dashboard/customers/import" className={buttonClass("secondary", "", "sm")}>
@@ -60,7 +60,7 @@ export default function Customers() {
         <TextField
           label="Search"
           type="search"
-          placeholder="Name or phone number"
+          placeholder="Naam ya phone number"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -74,7 +74,7 @@ export default function Customers() {
       {!list.data && list.error && <PageError message={list.error} onRetry={list.reload} />}
 
       {noCustomersYet && (
-        <EmptyState title="No customers yet." hint="Pehla customer add karo, ya Excel/Google Sheets se CSV import karo." />
+        <EmptyState title="Abhi koi customer nahi hai." hint="Pehla customer add karo, ya Excel/Google Sheets se CSV import karo." />
       )}
 
       {list.data && !noCustomersYet && rows.length === 0 && (

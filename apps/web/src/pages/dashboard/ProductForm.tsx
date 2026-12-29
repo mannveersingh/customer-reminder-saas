@@ -24,9 +24,9 @@ export default function ProductFormPage() {
   if (id && !existing.data) {
     return (
       <>
-        <Heading title="Product not found" hint="Ye product nahi mila." />
+        <Heading title="Product nahi mila" hint="Ye product nahi mila." />
         <Link to="/dashboard/products" className="font-medium text-accent underline">
-          Back to products
+          Products par jao
         </Link>
       </>
     );
@@ -88,7 +88,7 @@ function ProductForm({ product }: { product: Product | null }) {
       setPhoto({ prepared, preview: URL.createObjectURL(prepared.main) });
       setDropPhoto(false);
     } catch {
-      setErrors((errs) => ({ ...errs, photo: "Could not read this photo. Please try another one." }));
+      setErrors((errs) => ({ ...errs, photo: "Ye photo nahi khuli. Koi aur photo chuno." }));
     }
     setPhotoState("idle");
   }
@@ -149,7 +149,7 @@ function ProductForm({ product }: { product: Product | null }) {
       <Link to="/dashboard/products" className="mb-3 inline-block py-2 text-base font-medium text-accent">
         ‹ Products
       </Link>
-      <Heading title={product ? "Edit product" : "Add product"} hint="Naam, rate aur photo daalo." />
+      <Heading title={product ? "Product badlo" : "Product jodo"} hint="Naam, rate aur photo daalo." />
       {formError && <Alert tone="error">{formError}</Alert>}
       <form onSubmit={onSubmit} noValidate>
         <TextField label="Name" value={values.name} onChange={(e) => update("name", e.target.value)} maxLength={100} placeholder="e.g. Atta 5 kg" error={errors.name} />
@@ -171,7 +171,7 @@ function ProductForm({ product }: { product: Product | null }) {
           error={errors.unit}
         />
         <TextField
-          label="Remind to reorder after (days, optional)"
+          label="Kitne din mein khatam hota hai? (optional)"
           inputMode="numeric"
           value={values.reorder_days}
           onChange={(e) => update("reorder_days", e.target.value)}
@@ -180,7 +180,7 @@ function ProductForm({ product }: { product: Product | null }) {
           error={errors.reorder_days}
         />
         <TextField
-          label="Position in list"
+          label="List mein number"
           inputMode="numeric"
           value={values.sort_order}
           onChange={(e) => update("sort_order", e.target.value)}
@@ -197,7 +197,7 @@ function ProductForm({ product }: { product: Product | null }) {
           />
           <span>
             <span className="block text-lg font-semibold">In stock</span>
-            <span className="block text-sm text-gray-600">Untick to hide it from your shop page for now.</span>
+            <span className="block text-sm text-gray-600">Tick hatao to dukaan ke page par nahi dikhega.</span>
           </span>
         </label>
 
@@ -232,7 +232,7 @@ function ProductForm({ product }: { product: Product | null }) {
         </div>
 
         <Button type="submit" disabled={busy || photoState === "working"}>
-          {busy ? "Saving…" : product ? "Save changes" : "Add product"}
+          {busy ? "Save ho raha hai…" : product ? "Save karo" : "Product jodo"}
         </Button>
       </form>
       {product && (

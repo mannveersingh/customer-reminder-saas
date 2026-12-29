@@ -15,16 +15,16 @@ export const RESERVED_SLUGS = [
   "refund", "customer-care", "helpline", "payment", "payments",
 ];
 
-export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address"));
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Sahi email daalo"));
 
 export const passwordSchema = z
   .string()
-  .min(8, "Password must be at least 8 characters")
-  .max(72, "Password can be at most 72 characters");
+  .min(8, "Password kam se kam 8 akshar ka rakho")
+  .max(72, "Password 72 akshar tak rakho");
 
 const passwordsMatch = {
   path: ["confirm"],
-  message: "Passwords do not match",
+  message: "Dono password alag hain",
 };
 
 export const signupSchema = z
@@ -33,7 +33,7 @@ export const signupSchema = z
 
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, "Enter your password"),
+  password: z.string().min(1, "Password daalo"),
 });
 
 export const forgotPasswordSchema = z.object({ email: emailSchema });
@@ -54,7 +54,7 @@ export function normalizeMobile(input: string): string {
 export const mobileSchema = z
   .string()
   .transform(normalizeMobile)
-  .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number starting with 6, 7, 8 or 9"));
+  .pipe(z.string().regex(/^[6-9]\d{9}$/, "10 number ka mobile daalo, jo 6, 7, 8 ya 9 se shuru ho"));
 
 // "9876543210" -> "98765 43210"
 export function formatPhone(phone: string): string {
@@ -63,10 +63,10 @@ export function formatPhone(phone: string): string {
 
 export const slugSchema = z
   .string()
-  .min(3, "Link must be at least 3 characters")
-  .max(50, "Link can be at most 50 characters")
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use only small letters, numbers and single hyphens (-)")
-  .refine((s) => !RESERVED_SLUGS.includes(s), "This word is reserved. Please choose another link.");
+  .min(3, "Link kam se kam 3 akshar ka ho")
+  .max(50, "Link 50 akshar tak ho")
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Sirf chhote English letters, number aur ek (-) likho")
+  .refine((s) => !RESERVED_SLUGS.includes(s), "Ye link nahi le sakte. Koi aur likho.");
 
 // "Sharma Kirana Store!" -> "sharma-kirana-store"
 export function slugify(text: string): string {
@@ -91,17 +91,17 @@ export const upiSchema = z
   .pipe(
     z
       .string()
-      .max(100, "UPI ID is too long")
-      .regex(/^[A-Za-z0-9._-]+@[A-Za-z][A-Za-z0-9.-]*$/, "Enter a valid UPI ID, like yourname@okhdfcbank")
+      .max(100, "UPI ID bahut lambi hai")
+      .regex(/^[A-Za-z0-9._-]+@[A-Za-z][A-Za-z0-9.-]*$/, "Sahi UPI ID daalo, jaise naam@okhdfcbank")
       .nullable(),
   );
 
 export const businessTypeSchema = z.enum(["shop", "service", "both"]);
 
 export const businessDetailsSchema = z.object({
-  name: z.string().trim().min(1, "Enter your business name").max(100, "Name is too long"),
+  name: z.string().trim().min(1, "Business ka naam daalo").max(100, "Naam bahut lamba hai"),
   type: businessTypeSchema,
-  city: z.string().trim().min(1, "Enter your city").max(100, "City name is too long"),
+  city: z.string().trim().min(1, "City daalo").max(100, "City ka naam bahut lamba hai"),
   whatsapp_number: mobileSchema,
   upi_id: upiSchema,
 });
@@ -117,21 +117,39 @@ function optionalText(max: number, message: string) {
     .transform((v) => (v === "" ? null : v));
 }
 
-const customerName = z.string().trim().min(1, "Enter the customer's name").max(100, "Name is too long");
-const customerAddress = optionalText(500, "Address is too long (max 500 letters)");
+// The shop's public profile (Settings > Dukaan ki profile). Times are "HH:MM".
+const time = z
+  .string()
+  .regex(/^(([01]\d|2[0-3]):[0-5]\d(:\d\d)?)?$/, "Time sahi se chuno")
+  .transform((v) => (v === "" ? null : v.slice(0, 5)));
+
+export const shopProfileSchema = z
+  .object({
+    category: optionalText(60, "60 akshar tak likho").transform((v) => v && oneLine(v)),
+    address: optionalText(200, "200 akshar tak likho").transform((v) => v && oneLine(v)),
+    opens_at: time,
+    closes_at: time,
+    weekly_off: z.string().transform((v) => (/^[0-6]$/.test(v) ? Number(v) : null)),
+    list_in_search: z.boolean(),
+  })
+  .refine((p) => (p.opens_at === null) === (p.closes_at === null), { path: ["closes_at"], message: "Khulne aur band hone ka time dono daalo" })
+  .refine((p) => p.opens_at === null || p.opens_at !== p.closes_at, { path: ["closes_at"], message: "Dono time alag hone chahiye" });
+
+const customerName = z.string().trim().min(1, "Customer ka naam daalo").max(100, "Naam bahut lamba hai");
+const customerAddress = optionalText(500, "Pata 500 akshar tak likho");
 
 export const customerSchema = z.object({
   name: customerName,
   phone: mobileSchema,
   address: customerAddress,
-  notes: optionalText(1000, "Notes are too long (max 1000 letters)"),
+  notes: optionalText(1000, "Notes 1000 akshar tak likho"),
   opt_out_reminders: z.boolean(),
 });
 
 // One row of a CSV import.
 export const importRowSchema = z.object({ name: customerName, phone: mobileSchema, address: customerAddress });
 
-const amountMessage = "Enter an amount, like 250 or 250.50";
+const amountMessage = "Amount daalo, jaise 250 ya 250.50";
 
 export const amountSchema = z.string().transform((value, ctx) => {
   const paise = parseRupees(value);
@@ -152,12 +170,12 @@ const optionalAmountSchema = z.string().transform((value, ctx) => {
   return paise;
 });
 
-const daySchema = z.string().refine(isValidDay, "Choose a date");
+const daySchema = z.string().refine(isValidDay, "Date chuno");
 
 export const dueSchema = z.object({
-  customer_id: z.string().min(1, "Choose a customer"),
-  kind: z.enum(["reorder", "service", "amc", "payment", "custom"], "Choose a type"),
-  title: z.string().trim().min(1, "Write what this is for").max(200, "Too long (max 200 letters)"),
+  customer_id: z.string().min(1, "Customer chuno"),
+  kind: z.enum(["reorder", "service", "amc", "payment", "custom"], "Kis cheez ka reminder hai, chuno"),
+  title: z.string().trim().min(1, "Kis cheez ke liye hai, likho").max(200, "200 akshar tak likho"),
   due_date: daySchema,
   amount_paise: optionalAmountSchema, // used for payment dues only
 });
@@ -178,39 +196,39 @@ function wholeNumber(min: number, max: number, message: string, empty: number | 
 }
 
 export const productSchema = z.object({
-  name: z.string().trim().min(1, "Enter the product name").max(100, "Name is too long (max 100 letters)"),
+  name: z.string().trim().min(1, "Product ka naam daalo").max(100, "Naam 100 akshar tak likho"),
   price_paise: amountSchema,
-  unit: optionalText(20, "Unit is too long (max 20 letters)"),
-  reorder_days: wholeNumber(1, 365, "Enter days from 1 to 365, or leave it empty", null),
+  unit: optionalText(20, "Unit 20 akshar tak likho"),
+  reorder_days: wholeNumber(1, 365, "1 se 365 din daalo, ya khali chhodo", null),
   is_available: z.boolean(),
-  sort_order: wholeNumber(0, 9999, "Enter a number from 0 to 9999", 0),
+  sort_order: wholeNumber(0, 9999, "0 se 9999 tak number daalo", 0),
 });
 
 // Empty means "no date".
 const optionalDay = z.string().transform((value, ctx) => {
   if (value === "") return null;
   if (!isValidDay(value)) {
-    ctx.addIssue({ code: "custom", message: "Choose a date" });
+    ctx.addIssue({ code: "custom", message: "Date chuno" });
     return z.NEVER;
   }
   return value;
 });
 
-const pastDay = optionalDay.refine((v) => v === null || v <= todayIST(), "This date can't be in the future");
+const pastDay = optionalDay.refine((v) => v === null || v <= todayIST(), "Aage ki date nahi chalegi");
 
 export const assetSchema = z
   .object({
-    type: z.string().trim().min(1, "Choose the machine").max(50, "Too long (max 50 letters)"),
-    brand: optionalText(100, "Brand is too long (max 100 letters)"),
-    model: optionalText(100, "Model is too long (max 100 letters)"),
+    type: z.string().trim().min(1, "Machine chuno").max(50, "50 akshar tak likho"),
+    brand: optionalText(100, "Brand 100 akshar tak likho"),
+    model: optionalText(100, "Model 100 akshar tak likho"),
     installed_on: pastDay,
     last_service_on: pastDay,
-    service_interval_days: wholeNumber(1, 3650, "Enter days from 1 to 3650, or leave it empty", null),
+    service_interval_days: wholeNumber(1, 3650, "1 se 3650 din daalo, ya khali chhodo", null),
     amc_expires_on: optionalDay,
   })
   .refine((a) => !a.installed_on || !a.last_service_on || a.last_service_on >= a.installed_on, {
     path: ["last_service_on"],
-    message: "Last service can't be before the machine was installed",
+    message: "Last service, machine lagne se pehle ki nahi ho sakti",
   });
 
 // Empty means no charge (₹0).
@@ -225,12 +243,12 @@ const jobAmountSchema = z.string().transform((value, ctx) => {
 });
 
 export const jobSchema = z.object({
-  customer_id: z.string().min(1, "Choose a customer"),
+  customer_id: z.string().min(1, "Customer chuno"),
   asset_id: z.string().transform((v) => (v === "" ? null : v)),
-  title: z.string().trim().min(1, "Write what the job is").max(200, "Too long (max 200 letters)"),
+  title: z.string().trim().min(1, "Kya kaam hai, likho").max(200, "200 akshar tak likho"),
   scheduled_on: daySchema,
   amount_paise: jobAmountSchema,
-  note: optionalText(500, "Note is too long (max 500 letters)"),
+  note: optionalText(500, "Note 500 akshar tak likho"),
 });
 
 // UPI apps show it as "UTR", "UPI Ref No." or "Transaction ID": 12 digits. The database
@@ -238,7 +256,7 @@ export const jobSchema = z.object({
 export const utrSchema = z
   .string()
   .transform((v) => v.replace(/\s+/g, ""))
-  .pipe(z.string().regex(/^\d{12}$/, "Enter the 12-digit UTR / UPI Ref No. from your UPI app"));
+  .pipe(z.string().regex(/^\d{12}$/, "UPI app se 12 number ka UTR / UPI Ref No. daalo"));
 
 // The UTR a customer sends for a shop order. Some banks show longer ones with letters. The
 // Worker and the database (0008) check the same.
@@ -250,8 +268,8 @@ export const orderUtrSchema = z
 export const cancelReasonSchema = z
   .string()
   .trim()
-  .min(1, "Write why the job is cancelled")
-  .max(200, "Too long (max 200 letters)");
+  .min(1, "Kyun cancel hua, likho")
+  .max(200, "200 akshar tak likho");
 
 // The public order form (the Worker checks it again, with the same rules). The name goes
 // into the shop's WhatsApp messages, so it is a name only: no links, no extra lines.
@@ -262,34 +280,34 @@ export const orderCustomerSchema = z.object({
     .pipe(
       z
         .string()
-        .min(1, "Enter your name")
-        .max(100, "Name is too long")
-        .regex(PERSON_NAME, "Use only letters, numbers, spaces and . , ' - ( )"),
+        .min(1, "Apna naam daalo")
+        .max(100, "Naam bahut lamba hai")
+        .regex(PERSON_NAME, "Sirf letters, number, space aur . , ' - ( ) likho"),
     ),
   phone: mobileSchema,
-  address: z.string().transform(oneLine).pipe(z.string().max(500, "Address is too long (max 500 letters)")),
+  address: z.string().transform(oneLine).pipe(z.string().max(500, "Pata 500 akshar tak likho")),
   email: z
     .string()
     .trim()
     .toLowerCase()
-    .max(254, "Email is too long")
+    .max(254, "Email bahut lamba hai")
     .refine((v) => v === "" || z.email().safeParse(v).success, "Sahi email daalo, ya khali chhod do")
     .optional(),
 });
 
 export const paymentSchema = z
   .object({
-    customer_id: z.string().min(1, "Choose a customer"),
+    customer_id: z.string().min(1, "Customer chuno"),
     amount_paise: amountSchema,
-    method: z.enum(["cash", "upi", "other"], "Choose how they paid"),
+    method: z.enum(["cash", "upi", "other"], "Kaise pay kiya, chuno"),
     paid_on: daySchema,
-    note: optionalText(500, "Note is too long (max 500 letters)"),
+    note: optionalText(500, "Note 500 akshar tak likho"),
   })
-  .refine((p) => p.paid_on <= todayIST(), { path: ["paid_on"], message: "The date can't be in the future" });
+  .refine((p) => p.paid_on <= todayIST(), { path: ["paid_on"], message: "Aage ki date nahi chalegi" });
 
 export type FieldErrors = Record<string, string>;
 
-// First message for each field, e.g. { email: "Enter a valid email address" }.
+// First message for each field, e.g. { email: "Sahi email daalo" }.
 export function fieldErrors(error: z.ZodError): FieldErrors {
   const out: FieldErrors = {};
   for (const issue of error.issues) {

@@ -46,7 +46,7 @@ export function rateLimit(options: Options): MiddlewareHandler {
     const wait = limiter(clientIp(c.req.header("CF-Connecting-IP")));
     if (wait) {
       c.header("Retry-After", String(wait));
-      return c.json({ error: "Too many requests. Please try again later." }, 429);
+      return c.json({ error: "Bahut baar try ho gaya. Thodi der baad phir try karo." }, 429);
     }
     await next();
   };

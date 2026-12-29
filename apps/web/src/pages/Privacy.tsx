@@ -7,7 +7,7 @@ import { APP_NAME, SUPPORT_EMAIL } from "../config";
 export default function Privacy() {
   const email = <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
   return (
-    <LegalPage
+    <LegalPage path="/privacy"
       title="Privacy Policy"
       updated="29 December 2026"
       summary={
@@ -38,7 +38,9 @@ export default function Privacy() {
           our login provider; nobody can read it.
         </li>
         <li>
-          <strong>Your business:</strong> name, public link, type, city, WhatsApp number, UPI ID, open or closed, and your plan.
+          <strong>Your business:</strong> name, public link, type, city, WhatsApp number, UPI ID, open or closed, your plan, and
+          the profile you fill in (photos, what you sell, address, opening hours). Everything on your shop page is public. Your page can appear in
+          Google; you can turn that off in Settings.
         </li>
         <li>
           <strong>Your customers (added by you):</strong> name, mobile number, address, notes, whether they opted out of reminders,
@@ -48,6 +50,10 @@ export default function Privacy() {
           <strong>Public orders:</strong> the name, mobile number, address or note, email (optional), UTR (if they pay by UPI)
           and items a customer enters when ordering from a
           shop&apos;s page. The order goes to that shop.
+        </li>
+        <li>
+          <strong>Online payments:</strong> if a shop connects its own Razorpay account, we keep its Razorpay keys in encrypted form,
+          and for each payment the Razorpay payment number and amount. Card and UPI details are typed on Razorpay&apos;s page; we never see them.
         </li>
         <li>
           <strong>Plan payments:</strong> plan, amount, UTR or reference number, and the screenshot if you add one.
@@ -86,7 +92,7 @@ export default function Privacy() {
       <p>
         The app never sends messages by itself. A reminder button opens WhatsApp on your phone with the message filled in, and you
         choose whether to send it. Reminders are meant only for your own customers. Every reminder message tells the customer they can
-        reply STOP. When a customer asks to stop, mark them &quot;Opted out&quot;: the app then shows no WhatsApp button for them.
+        reply STOP. When a customer asks to stop, mark them &quot;Reminder band (STOP)&quot;: the app then shows no WhatsApp button for them.
       </p>
 
       <h2>7. Who else handles the data</h2>
@@ -95,6 +101,10 @@ export default function Privacy() {
         <li>Supabase: database, login and file storage.</li>
         <li>Cloudflare: website hosting, the order service and the security check.</li>
         <li>Zoho (ZeptoMail): sending emails about orders and payments to the shop and, if they gave an email address, to the customer.</li>
+        <li>
+          Razorpay, only for shops that connected it: taking the customer&apos;s payment. We pass on the order amount and, to fill in the form, the name,
+          mobile number and email that the customer gave. The money goes to the shop, not to us.
+        </li>
       </ul>
       <p>
         They may store or process data in data centres in or outside India, as the DPDP Act allows. When you send a reminder, the

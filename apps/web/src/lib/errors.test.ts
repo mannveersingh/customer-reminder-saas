@@ -12,9 +12,9 @@ describe("plan limit error handling", () => {
 
   it("never shows other database errors, which can name tables or values", () => {
     const leak = 'new row for relation "customers" violates check constraint "customers_phone_check"';
-    expect(dbErrorMessage(dbError("23514", leak))).toBe("Something went wrong. Please try again.");
-    expect(dbErrorMessage(dbError("42501", "permission denied for table businesses"))).toBe("You are not allowed to do this.");
-    expect(dbErrorMessage(dbError("", "TypeError: Failed to fetch"))).toBe("No internet connection. Please check and try again.");
+    expect(dbErrorMessage(dbError("23514", leak))).toBe("Kuch gadbad hui. Phir try karo.");
+    expect(dbErrorMessage(dbError("42501", "permission denied for table businesses"))).toBe("Aap ye nahi kar sakte.");
+    expect(dbErrorMessage(dbError("", "TypeError: Failed to fetch"))).toBe("Internet nahi chal raha. Check karo aur phir try karo.");
   });
 
   it("lets a screen choose its own text for a code", () => {

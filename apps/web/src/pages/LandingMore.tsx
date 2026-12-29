@@ -25,7 +25,7 @@ export default function LandingMore() {
           ["Apna order link", "Menu aur rate ek link mein. Customer phone se order bhejta hai, aapko list mil jaati hai."],
           ["Reorder reminder", "Atta, doodh, water jar khatam hone se pehle customer ko yaad dilao."],
           ["Udhaar hisaab", "Kis customer ka kitna baaki hai, sab likha hua. Ek tap mein polite reminder."],
-          ["UPI QR", "Order ke saath aapka UPI QR. Paisa seedha aapke account mein."],
+          ["UPI aur card payment", "Order ke saath aapka UPI QR, ya apna Razorpay jodo. Paisa seedha aapke account mein."],
         ]}
         mock={<ShopMock />}
       />
@@ -49,13 +49,17 @@ export default function LandingMore() {
   );
 }
 
-function Section({ id, title, hint, children, tint = false }: { id: string; title: string; hint?: string; children: ReactNode; tint?: boolean }) {
+// `page`: the section is a page of its own (/pricing, /faq), so its title is the page's h1.
+type SectionProps = { id: string; title: string; hint?: string; children: ReactNode; tint?: boolean; page?: boolean };
+
+function Section({ id, title, hint, children, tint = false, page = false }: SectionProps) {
+  const Title = page ? "h1" : "h2";
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={tint ? "bg-gray-50" : ""}>
       <div className="mx-auto max-w-5xl px-4 py-12 md:py-16">
-        <h2 id={`${id}-title`} className="text-3xl font-bold tracking-tight">
+        <Title id={`${id}-title`} className="text-3xl font-bold tracking-tight">
           {title}
-        </h2>
+        </Title>
         {hint && <p className="mt-2 text-lg text-gray-600">{hint}</p>}
         <div className="mt-8">{children}</div>
       </div>
@@ -204,10 +208,10 @@ const PLAN_LINES: Record<Plan, string> = {
 const OUTLINE_BUTTON =
   "flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-accent bg-white px-5 text-center text-lg font-semibold text-accent-dark hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
-function Pricing() {
+export function Pricing({ page = false }: { page?: boolean }) {
   const [period, setPeriod] = useState<Period>("monthly");
   return (
-    <Section id="pricing" title={`${APP_NAME} pricing`} hint="Free se shuru karo. Zarurat ho tab upgrade karo." tint>
+    <Section id="pricing" title={`${APP_NAME} pricing`} hint="Free se shuru karo. Zarurat ho tab upgrade karo." tint page={page}>
       <div role="group" aria-label="Price: monthly ya yearly" className="mx-auto flex w-fit rounded-full border border-gray-300 bg-white p-1 shadow-sm">
         {(["monthly", "yearly"] as const).map((p) => (
           <button
@@ -251,7 +255,7 @@ function PlanCard({ plan, period }: { plan: Plan; period: Period }) {
         </p>
       )}
       <div className="flex flex-1 flex-col p-6">
-        <h3 className="text-2xl font-bold">{PLAN_NAMES[plan]}</h3>
+        <p className="text-2xl font-bold">{PLAN_NAMES[plan]}</p>
         <p className="text-base text-gray-600">{PLAN_LINES[plan]}</p>
         <p className="mt-5 flex flex-wrap items-baseline gap-x-1">
           <span className="text-4xl font-extrabold tracking-tight text-gray-900">{formatPaise(prices ? prices[period] : 0)}</span>
@@ -284,7 +288,7 @@ function PlanCard({ plan, period }: { plan: Plan; period: Period }) {
   );
 }
 
-function Faq() {
+export function Faq({ page = false }: { page?: boolean }) {
   const items: [string, ReactNode][] = [
     [
       "Data safe hai?",
@@ -303,15 +307,15 @@ function Faq() {
     ],
     [
       "Phone se chalega?",
-      "Haan, sasta Android phone bhi chalega. App install nahi karna: Chrome mein link kholo aur login karo. Bade buttons, kam data.",
+      "Haan, sasta Android phone bhi chalega, iPhone aur computer bhi. Chrome mein login karo aur chaho to ek tap mein app install karo: icon home screen par aa jaata hai, Play Store ki zaroorat nahi. Bade buttons, kam data.",
     ],
     [
       "Payment kaise?",
-      `Free plan ke liye kuch nahi dena. Lite ya Pro ke liye app ke Plans page par UPI se pay karo aur UTR number bhejo; check karke 24 ghante ke andar plan chalu ho jaata hai. Aapke customers aapko seedha UPI ya cash dete hain. ${APP_NAME} sirf hisaab rakhta hai, paisa beech mein nahi aata.`,
+      `Free plan ke liye kuch nahi dena. Lite ya Pro ke liye app ke Plans page par UPI se pay karo aur UTR number bhejo; check karke 24 ghante ke andar plan chalu ho jaata hai. Aapke customers aapko seedha UPI, cash ya aapke apne Razorpay account mein dete hain. ${APP_NAME} sirf hisaab rakhta hai, paisa beech mein nahi aata.`,
     ],
   ];
   return (
-    <Section id="faq" title="Sawal jawab (FAQ)">
+    <Section id="faq" title="Sawal jawab (FAQ)" page={page}>
       <div className="space-y-3">
         {items.map(([q, a]) => (
           <details key={q} className="group rounded-2xl border border-gray-200 px-4 open:bg-gray-50">

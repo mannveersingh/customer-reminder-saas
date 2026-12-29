@@ -22,13 +22,12 @@ export function inBackground(c: Context<AppEnv>, work: Promise<void>) {
 }
 
 // Sends the emails that `kinds` picks for this order. Call it only after the order or the
-// payment is saved. With `owner`, does nothing unless that user owns the shop. `slug`: the
-// shop's link, for the pay button.
+// payment is saved. With `owner`, does nothing unless that user owns the shop.
 export async function notify(
   env: Bindings,
   orderId: string,
   kinds: (o: EmailOrder) => EmailKind[],
-  { owner = null, slug }: { owner?: string | null; slug?: string } = {},
+  { owner = null }: { owner?: string | null } = {},
 ) {
   if (!emailConfigured(env)) return log("email_not_configured");
 
@@ -61,7 +60,7 @@ export async function notify(
       continue;
     }
 
-    const result = await sendEmail(env, { to, toName, ...orderEmail(kind, order, site, slug) });
+    const result = await sendEmail(env, { to, toName, ...orderEmail(kind, order, site) });
     if (result.ok) log("email_sent", facts);
     else log("email_failed", { ...facts, reason: result.reason });
     await callFunction(env, "finish_notification", { p_id: slot.data.id, p_sent: result.ok });

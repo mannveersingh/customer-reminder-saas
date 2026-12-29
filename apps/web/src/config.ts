@@ -4,6 +4,10 @@ export const APP_NAME = "LinkifyKart";
 // Where people write for help, privacy questions and data deletion.
 export const SUPPORT_EMAIL = "support@linkifykart.com";
 
+// The site's one official address: canonical links, link previews and the sitemap use it, also
+// when a page is opened on www or on the pages.dev address. No slash at the end.
+export const SITE_URL = "https://linkifykart.com";
+
 // Used with APP_NAME for the page title, the search result text and link previews.
 // No brand name in these: the build adds APP_NAME (see vite.config.ts).
 export const APP_TAGLINE = "Customer wapas, baar baar";

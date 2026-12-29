@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "./supabase";
+import type { SavedTemplates } from "./templates";
 
 export type BusinessType = "shop" | "service" | "both";
 export type Plan = "free" | "lite" | "pro";
@@ -16,10 +17,21 @@ export type Business = {
   plan: Plan;
   plan_expires_at: string | null;
   slug_changed_at: string | null;
+  // Shop profile (0009_brand_product.sql)
+  logo_path: string | null;
+  cover_path: string | null;
+  category: string | null;
+  address: string | null;
+  opens_at: string | null; // "09:00:00"
+  closes_at: string | null;
+  weekly_off: number | null; // 0 = Sunday
+  list_in_search: boolean;
+  message_templates: SavedTemplates;
 };
 
 export const BUSINESS_COLUMNS =
-  "id, name, slug, type, city, whatsapp_number, upi_id, is_open, plan, plan_expires_at, slug_changed_at";
+  "id, name, slug, type, city, whatsapp_number, upi_id, is_open, plan, plan_expires_at, slug_changed_at, " +
+  "logo_path, cover_path, category, address, opens_at, closes_at, weekly_off, list_in_search, message_templates";
 
 export function hasShop(type: BusinessType) {
   return type === "shop" || type === "both";
@@ -42,8 +54,19 @@ export function publicLink(slug: string) {
   return `${window.location.origin}/s/${slug}`;
 }
 
-// Columns an owner may change. The database refuses any other column (see 0001_init.sql grants).
-type BusinessChanges = Partial<Pick<Business, "name" | "type" | "city" | "whatsapp_number" | "upi_id" | "is_open" | "slug">>;
+// Columns an owner may change. The database refuses any other column (see the grants in 0001 and 0009).
+type BusinessChanges = Partial<Omit<Business, "id" | "plan" | "plan_expires_at" | "slug_changed_at">>;
+
+// What is still missing for a good shop page and link preview.
+export function profileGaps(b: Business): string[] {
+  return [
+    !b.cover_path && !b.logo_path && "photo",
+    !b.category && "category",
+    !b.address && "address",
+    !b.opens_at && "timing",
+    !b.whatsapp_number && "WhatsApp number",
+  ].filter((gap): gap is string => Boolean(gap));
+}
 
 export async function updateBusiness(id: string, changes: BusinessChanges) {
   const { data, error } = await supabase
@@ -52,7 +75,7 @@ export async function updateBusiness(id: string, changes: BusinessChanges) {
     .eq("id", id)
     .select(BUSINESS_COLUMNS)
     .single();
-  return { business: data as Business | null, error };
+  return { business: data as unknown as Business | null, error };
 }
 
 type BusinessState = {
@@ -88,7 +111,7 @@ export function BusinessProvider({ userId, children }: { userId: string; childre
           setStatus("error");
           return;
         }
-        setBusinessState(data as Business | null);
+        setBusinessState(data as unknown as Business | null);
         setStatus("ready");
       });
     return () => {

@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from "react";
-import { APP_NAME } from "../config";
+import { SiteFooter, SiteHeader } from "./Site";
 
 // No Supabase imports in this file: the public pages use it and must stay small.
 
@@ -36,17 +36,15 @@ export function Button({ variant = "primary", size = "md", className = "", type 
   return <button type={type} className={buttonClass(variant, className, size)} {...props} />;
 }
 
-// Page frame for screens outside the dashboard (login, signup, onboarding).
-// `action` sits on the right of the top bar, e.g. <LogoutButton /> from Session.tsx.
+// Page frame for screens outside the dashboard (login, signup, onboarding): the site's header
+// and footer. `action` sits on the right of the header, e.g. <LogoutButton /> from Session.tsx.
 export function Screen({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6">
-      <div className="mb-6 flex min-h-11 items-center justify-between">
-        <p className="text-lg font-bold text-accent">{APP_NAME}</p>
-        {action}
-      </div>
-      {children}
-    </main>
+    <div className="flex min-h-dvh flex-col">
+      <SiteHeader action={action} />
+      <main className="mx-auto w-full max-w-md flex-1 px-4 pt-6 pb-12">{children}</main>
+      <SiteFooter />
+    </div>
   );
 }
 
@@ -188,10 +186,13 @@ export function Card({ title, children }: { title: string; children: ReactNode }
 }
 
 export function Loading() {
+  // Requests are tried again for some seconds, so say at once why nothing opens.
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   return (
-    <p role="status" className="p-10 text-center text-lg text-gray-600">
-      Loading…
-    </p>
+    <div role="status" className="flex flex-col items-center gap-3 p-10 text-lg text-gray-600">
+      <span aria-hidden="true" className="size-8 animate-spin rounded-full border-4 border-accent/20 border-t-accent motion-reduce:animate-none" />
+      <span className="text-center">{offline ? "Internet nahi chal raha. Internet chalu karo, phir page dobara kholo." : "Khul raha hai…"}</span>
+    </div>
   );
 }
 
@@ -201,7 +202,7 @@ export function PageError({ message, onRetry }: { message: string; onRetry: () =
     <>
       <Alert tone="error">{message}</Alert>
       <Button variant="secondary" onClick={onRetry}>
-        Try again
+        Phir try karo
       </Button>
     </>
   );

@@ -16,8 +16,8 @@ export function sniffImageType(bytes: Uint8Array): string | null {
 // An error message for the owner, or null if the photo can be used.
 export async function checkPhoto(file: File): Promise<string | null> {
   const real = sniffImageType(new Uint8Array(await file.slice(0, 12).arrayBuffer()));
-  if (!ALLOWED.includes(file.type) || !real) return "Please choose a JPG, PNG or WebP photo.";
-  if (file.size > MAX_PHOTO_BYTES) return "This photo is bigger than 5 MB. Please choose a smaller one.";
+  if (!ALLOWED.includes(file.type) || !real) return "JPG, PNG ya WebP photo chuno.";
+  if (file.size > MAX_PHOTO_BYTES) return "Photo 5 MB se badi hai. Chhoti photo chuno.";
   return null;
 }
 
@@ -84,3 +84,28 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
     bitmap.close();
   }
 }
+
+// The middle of a photo in the wanted shape, e.g. 1200 x 630 for link previews.
+export function cropBox(width: number, height: number, ratio: number) {
+  const w = Math.min(width, Math.round(height * ratio));
+  const h = Math.min(height, Math.round(width / ratio));
+  return { x: Math.floor((width - w) / 2), y: Math.floor((height - h) / 2), w, h };
+}
+
+async function prepareCropped(file: File, ratio: number, maxSide: number): Promise<PreparedPhoto> {
+  const whole = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const { x, y, w, h } = cropBox(whole.width, whole.height, ratio);
+  const part = await createImageBitmap(whole, x, y, w, h);
+  whole.close();
+  try {
+    // JPEG, not WebP: not every app shows WebP in link previews.
+    const main = await shrinkPhoto(part, maxSide, 180_000, "image/jpeg");
+    const thumb = await shrinkPhoto(part, 480, 40_000, "image/jpeg");
+    return { main, thumb, ext: "jpg" };
+  } finally {
+    part.close();
+  }
+}
+
+export const prepareCover = (file: File) => prepareCropped(file, 1200 / 630, 1200);
+export const prepareLogo = (file: File) => prepareCropped(file, 1, 600);

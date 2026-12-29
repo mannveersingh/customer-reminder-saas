@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useConfirm } from "../../components/Confirm";
 import PaymentReview from "../../components/PaymentReview";
+import { ReminderButton } from "../../components/ReminderButton";
 import { useToast } from "../../components/Toast";
 import { Alert, Badge, Button, buttonClass, Card, Heading, Loading, PageError, TextField } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
@@ -9,6 +10,7 @@ import { formatTime, todayIST } from "../../lib/dates";
 import { dbErrorMessage } from "../../lib/errors";
 import { formatPaise, paiseToInput } from "../../lib/money";
 import { emailCustomer, getOrder, ORDER_STATUSES, orderCode, paymentBadge, type Order, type OrderStatus } from "../../lib/orders";
+import { orderNote } from "../../lib/reminders";
 import { supabase } from "../../lib/supabase";
 import { useLoad } from "../../lib/useLoad";
 import { amountSchema, formatPhone } from "../../lib/validation";
@@ -34,15 +36,15 @@ export default function OrderDetail() {
   if (!page.data) {
     return (
       <>
-        <Heading title="Order not found" hint="Ye order nahi mila." />
+        <Heading title="Order nahi mila" hint="Ye order nahi mila." />
         <Link to="/dashboard/orders" className="font-medium text-accent underline">
-          Back to orders
+          Orders par jao
         </Link>
       </>
     );
   }
 
-  const { order, paid } = page.data;
+  const { order, paid, optedOut } = page.data;
   const code = orderCode(order.id);
   const due = Math.max(0, order.total_paise - paid);
 
@@ -62,7 +64,19 @@ export default function OrderDetail() {
     toast(`Order #${code}: ${ORDER_STATUSES.find((s) => s.id === status)?.label}.`);
   }
 
-  const hello = `Namaste ${order.customer_name} ji, ${business.name} se. Aapka order #${code} (${formatPaise(order.total_paise)}) mil gaya hai.`;
+  // One message that fits now: received, please pay, or thank you. A payment reminder is a
+  // reminder, so not for customers who said STOP.
+  const today = todayIST();
+  const settled = order.payment_status === "paid" || order.payment_claim === "verified";
+  const waiting = order.payment_claim === "payment_claimed";
+  const messages =
+    order.status === "cancelled"
+      ? []
+      : [
+          ...(order.status !== "delivered" ? [{ label: "Order confirm ka message", text: orderNote("order", order, order.total_paise, business, today) }] : []),
+          ...(settled ? [{ label: "Payment ke liye thank you", text: orderNote("paid", order, paid || order.total_paise, business, today) }] : []),
+          ...(!settled && !waiting && !optedOut && due > 0 ? [{ label: "Payment ka reminder", text: orderNote("payment", order, due, business, today) }] : []),
+        ];
 
   return (
     <>
@@ -90,21 +104,24 @@ export default function OrderDetail() {
         <p className="text-base text-gray-700">{formatPhone(order.customer_phone)}</p>
         {order.customer_email && <p className="text-base break-all text-gray-700">{order.customer_email}</p>}
         {order.customer_address && <p className="mt-1 text-base whitespace-pre-line text-gray-700">{order.customer_address}</p>}
-        {!order.customer_id && <p className="mt-1 text-sm text-gray-600">Not in your customers list.</p>}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <a href={`tel:+91${order.customer_phone}`} className={buttonClass("secondary", "", "sm")}>
-            Call
-          </a>
-          <a
-            href={`https://wa.me/91${order.customer_phone}?text=${encodeURIComponent(hello)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClass("primary", "", "sm")}
-          >
-            WhatsApp
-          </a>
-        </div>
+        {!order.customer_id && <p className="mt-1 text-sm text-gray-600">Aapki customer list mein nahi hai.</p>}
+        <a href={`tel:+91${order.customer_phone}`} className={buttonClass("secondary", "mt-3")}>
+          Call karo
+        </a>
       </Card>
+
+      {messages.length > 0 && (
+        <Card title="WhatsApp par message bhejo">
+          <div className="space-y-2">
+            {messages.map((m, i) => (
+              <ReminderButton key={m.label} phone={order.customer_phone} message={m.text} label={m.label} variant={i === 0 ? "primary" : "secondary"} />
+            ))}
+          </div>
+          <Link to="/dashboard/settings/messages" className="inline-block py-2 text-base font-medium text-accent underline">
+            Message badlo
+          </Link>
+        </Card>
+      )}
 
       <Card title="Items">
         <Items order={order} />
@@ -241,7 +258,12 @@ function PaymentCard({ order, paid, due, onSaved, onLocalStatus }: PaymentProps)
           <PaymentReview order={order} onDone={onSaved} />
         </div>
       )}
-      {order.payment_claim !== "payment_claimed" && order.payment_utr && (
+      {order.gateway_payment_id && (
+        <Alert tone="success">
+          Online payment mil gaya, apne aap verified. Razorpay number: <strong className="break-all select-all">{order.gateway_payment_id}</strong>
+        </Alert>
+      )}
+      {!order.gateway_payment_id && order.payment_claim !== "payment_claimed" && order.payment_utr && (
         <p className="mb-3 text-sm break-all text-gray-700">
           UTR {order.payment_utr}: {order.payment_claim === "verified" ? "verified" : "rejected. Customer naya UTR bhej sakta hai; unhe WhatsApp par bata do."}
         </p>
@@ -250,7 +272,7 @@ function PaymentCard({ order, paid, due, onSaved, onLocalStatus }: PaymentProps)
       {!order.customer_id ? (
         <>
           <p className="mb-3 text-sm text-gray-600">
-            This customer is not in your list, so payments are not added to their udhaar. You can still mark the order.
+            Ye customer aapki list mein nahi hai, isliye payment udhaar mein nahi judega. Order par nishaan laga sakte ho.
           </p>
           <div className="grid grid-cols-2 gap-2">
             <Button size="sm" onClick={() => setStatusOnly("paid")} disabled={busy || order.payment_status === "paid"}>
@@ -262,7 +284,7 @@ function PaymentCard({ order, paid, due, onSaved, onLocalStatus }: PaymentProps)
           </div>
         </>
       ) : due === 0 ? (
-        <Alert tone="success">Fully paid.</Alert>
+        <Alert tone="success">Poora payment mil gaya.</Alert>
       ) : (
         <>
           <p className="mb-1 text-base font-medium">Paid by</p>

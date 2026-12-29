@@ -17,7 +17,7 @@ export default function Bill() {
   if (status === "loading" || (page.loading && !page.data)) return <Loading />;
   if (status === "error" || !business) return <LoadError onRetry={reload} />;
   if (page.error) return <PageError message={page.error} onRetry={page.reload} />;
-  if (!page.data) return <p className="p-6 text-lg">Order not found.</p>;
+  if (!page.data) return <p className="p-6 text-lg">Ye order nahi mila.</p>;
 
   const { order, paid } = page.data;
   return (

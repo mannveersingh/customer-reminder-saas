@@ -32,7 +32,7 @@ export default function Onboarding() {
       <StepLabel step={step} />
       {step === 1 || !type ? (
         <>
-          <Heading title="What kind of business?" hint="Aapka kaam kaisa hai? Ek choose karo." />
+          <Heading title="Aapka kaam kaisa hai?" hint="Koi ek chuno." />
           <TypePicker value={type} onChange={setType} />
           <Button onClick={() => setStep(2)} disabled={!type}>
             Next
@@ -105,12 +105,12 @@ function DetailsStep({ type, userId, draft, setDraft, onBack, onCreated }: Detai
       if (error.code === "23505") return setErrors({ slug: SLUG_TAKEN });
       return setFormError(dbErrorMessage(error));
     }
-    onCreated(data as Business);
+    onCreated(data as unknown as Business);
   }
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <Heading title="Business details" hint="Ye details aapke customers ko dikhengi." />
+      <Heading title="Business ki jaankari" hint="Ye details aapke customers ko dikhengi." />
       {formError && <Alert tone="error">{formError}</Alert>}
       <TextField
         label="Business name"
@@ -162,7 +162,7 @@ function DetailsStep({ type, userId, draft, setDraft, onBack, onCreated }: Detai
           Back
         </Button>
         <Button type="submit" className="flex-[2]" disabled={busy}>
-          {busy ? "Saving…" : "Create business"}
+          {busy ? "Save ho raha hai…" : "Create business"}
         </Button>
       </div>
     </form>
@@ -187,22 +187,22 @@ function DoneStep({ business }: { business: Business }) {
   return (
     <Screen>
       <StepLabel step={3} />
-      <Heading title="Ho gaya! You are ready" hint={`${business.name} ka account ban gaya.`} />
+      <Heading title="Ho gaya!" hint={`${business.name} ka account ban gaya.`} />
       {hasShop(business.type) && (
         <section className="mb-6">
-          <h2 className="text-lg font-bold">Your shop link</h2>
+          <h2 className="text-lg font-bold">Aapki dukaan ka link</h2>
           <p className="mb-3 text-base text-gray-600">Ye link customers ko WhatsApp par bhejo.</p>
           <CopyLink url={publicLink(business.slug)} />
         </section>
       )}
-      <h2 className="mb-2 text-lg font-bold">Next steps</h2>
+      <h2 className="mb-2 text-lg font-bold">Ab ye karo</h2>
       <ol className="mb-8 list-decimal space-y-2 pl-6 text-base">
         {NEXT_STEPS[business.type].map((s) => (
           <li key={s}>{s}</li>
         ))}
       </ol>
       <Link to="/dashboard" className={buttonClass()}>
-        Go to dashboard
+        Dashboard kholo
       </Link>
     </Screen>
   );

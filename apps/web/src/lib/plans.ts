@@ -72,7 +72,7 @@ export async function submitPlanPayment(
     const up = await supabase.storage
       .from(PROOFS)
       .upload(screenshotPath, await input.screenshot.main.arrayBuffer(), { contentType: input.screenshot.main.type, upsert: false });
-    if (up.error) return { error: { code: "upload", message: "Could not upload the screenshot." } };
+    if (up.error) return { error: { code: "upload", message: "Screenshot upload nahi hua." } };
   }
   const { error } = await supabase.from("plan_payments").insert({
     business_id: businessId,

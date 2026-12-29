@@ -70,8 +70,8 @@ export async function uploadPhoto(businessId: string, photo: PreparedPhoto) {
 // photo space is full (0007_security_fixes.sql); anything else is the connection.
 export function uploadErrorMessage(error: { message?: string } | null) {
   return error?.message?.includes("row-level security")
-    ? "Your plan's photo space is full. Remove photos you don't use, or upgrade your plan."
-    : "Could not upload the photo. Please check your internet and try again.";
+    ? "Aapke plan ki photo jagah bhar gayi hai. Purani photo hatao ya plan upgrade karo."
+    : "Photo upload nahi hui. Internet check karo aur phir try karo.";
 }
 
 // Best effort: a leftover file only costs a little storage.

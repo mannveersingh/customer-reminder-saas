@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ReminderButton } from "../../components/ReminderButton";
-import { Badge, Button, buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
+import { Button, buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
 import { useCurrentBusiness } from "../../lib/business";
 import { formatDay, todayIST } from "../../lib/dates";
 import { formatPaise } from "../../lib/money";
@@ -44,7 +44,7 @@ export default function Payments() {
     <>
       <Heading title="Payments" hint={SECTIONS.payments.hint} />
       <Link to="/dashboard/payments/new?back=payments" className={buttonClass("primary", "mb-5")}>
-        + Record payment
+        + Payment likho
       </Link>
       <div className="mb-5 grid grid-cols-2 gap-2" role="group" aria-label="Show">
         {(["received", "udhaar"] as const).map((t) => (
@@ -112,7 +112,7 @@ function Received() {
 
       {!list.data && list.loading && <Loading />}
       {!list.data && list.error && <PageError message={list.error} onRetry={list.reload} />}
-      {list.data?.length === 0 && <EmptyState title="No payments here." hint="Filter badal ke dekho, ya + Record payment se likho." />}
+      {list.data?.length === 0 && <EmptyState title="Yahan koi payment nahi hai." hint="Filter badal ke dekho, ya + Payment likho se likho." />}
       {list.data && list.data.length > 0 && (
         <>
           <ul className="divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200">
@@ -153,54 +153,59 @@ function UdhaarList() {
 
   if (!list.data && list.loading) return <Loading />;
   if (!list.data && list.error) return <PageError message={list.error} onRetry={list.reload} />;
-  if (list.data?.length === 0) return <EmptyState title="Kisi ka udhaar baaki nahi hai." hint="Nobody owes you money." />;
+  if (!list.data || list.data.length === 0) return <EmptyState title="Kisi ka udhaar baaki nahi hai." hint="Sabka hisaab saaf hai." />;
+
+  // Customers who said STOP are not in the list with reminder buttons. What they owe is still
+  // shown, further down.
+  const remind = list.data.filter((u) => !u.opt_out_reminders);
+  const stopped = list.data.filter((u) => u.opt_out_reminders);
+  const card = (u: (typeof remind)[number]) => (
+    <li key={u.customer_id} className="rounded-2xl border border-gray-200 p-4">
+      {/* A big amount moves under a long name instead of squeezing it. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <Link to={`/dashboard/customers/${u.customer_id}`} className="min-w-0 flex-[1_1_10rem] underline-offset-2 hover:underline">
+          <span className="block text-lg font-semibold break-words">{u.name}</span>
+          <span className="block text-sm text-gray-600">{formatPhone(u.phone)}</span>
+        </Link>
+        <span className="shrink-0 text-xl font-bold text-red-700">{formatPaise(u.balance_paise)}</span>
+      </div>
+      <div className="mt-3 space-y-2">
+        {!u.opt_out_reminders && (
+          <ReminderButton
+            phone={u.phone}
+            message={reminderMessage({
+              kind: "payment",
+              title: "Udhaar",
+              dueDate: today,
+              amountPaise: u.balance_paise,
+              customerName: u.name,
+              shop: business,
+              today,
+            })}
+          />
+        )}
+        <Link to={`/dashboard/payments/new?customer=${u.customer_id}&back=udhaar`} className={buttonClass("secondary", "", "sm")}>
+          Payment likho
+        </Link>
+      </div>
+    </li>
+  );
 
   return (
     <>
       <p className="mb-1 rounded-xl bg-red-50 p-4 text-lg">
         <strong className="text-2xl text-red-800">{formatPaise(total)}</strong> baaki ·{" "}
-        {list.data!.length === 1 ? "1 customer" : `${list.data!.length} customers`}
+        {list.data.length === 1 ? "1 customer" : `${list.data.length} customers`}
       </p>
-      <p className="mb-4 text-sm text-gray-600">Udhaar = delivered orders + done jobs − payments received.</p>
-      <ul className="space-y-3">
-        {list.data!.map((u) => (
-          <li key={u.customer_id} className="rounded-2xl border border-gray-200 p-4">
-            {/* A big amount moves under a long name instead of squeezing it. */}
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <Link to={`/dashboard/customers/${u.customer_id}`} className="min-w-0 flex-[1_1_10rem] underline-offset-2 hover:underline">
-                <span className="block text-lg font-semibold break-words">{u.name}</span>
-                <span className="block text-sm text-gray-600">{formatPhone(u.phone)}</span>
-              </Link>
-              <span className="shrink-0 text-xl font-bold text-red-700">{formatPaise(u.balance_paise)}</span>
-            </div>
-            {u.opt_out_reminders && (
-              <div className="mt-2">
-                <Badge>Opted out</Badge>
-              </div>
-            )}
-            <div className="mt-3 space-y-2">
-              {!u.opt_out_reminders && (
-                <ReminderButton
-                  phone={u.phone}
-                  message={reminderMessage({
-                    kind: "payment",
-                    title: "Udhaar",
-                    dueDate: today,
-                    amountPaise: u.balance_paise,
-                    customerName: u.name,
-                    businessName: business.name,
-                    upiId: business.upi_id,
-                    today,
-                  })}
-                />
-              )}
-              <Link to={`/dashboard/payments/new?customer=${u.customer_id}&back=udhaar`} className={buttonClass("secondary", "", "sm")}>
-                Record payment
-              </Link>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <p className="mb-4 text-sm text-gray-600">Udhaar = deliver hue orders + poore hue jobs − mila hua payment.</p>
+      <ul className="space-y-3">{remind.map(card)}</ul>
+      {stopped.length > 0 && (
+        <>
+          <h2 className="mt-8 mb-1 text-lg font-bold">Reminder band hai (STOP)</h2>
+          <p className="mb-3 text-base text-gray-600">Inhone reminder ke liye mana kiya hai. Message mat bhejo.</p>
+          <ul className="space-y-3">{stopped.map(card)}</ul>
+        </>
+      )}
     </>
   );
 }
