@@ -165,7 +165,7 @@ What the build adds by itself:
 ### 4.3 Turnstile widget
 1. Cloudflare, **Turnstile**, **Add widget**.
 2. Widget name: e.g. `customer-reminder`. Hostname: `<project>.pages.dev` (this also covers preview sites, which are sub-domains of it).
-3. Widget mode **Managed**, pre-clearance **No**. Create it.
+3. Widget mode **Non-interactive** (no checkbox; customers see nothing while it runs), pre-clearance **No**. Create it. Managed works too: its box then appears at the bottom of the page when Cloudflare wants a tap.
 4. **Site key** (public): Pages variable `VITE_TURNSTILE_SITE_KEY`, then retry the Pages deployment.
 5. **Secret key**: the Worker secret `TURNSTILE_SECRET_KEY` (4.4), and Supabase [CAPTCHA protection](https://supabase.com/dashboard/project/_/auth/protection) (turn it on, provider Turnstile, paste the secret).
 

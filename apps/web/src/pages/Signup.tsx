@@ -30,17 +30,21 @@ export default function Signup() {
     if (captcha.blocker) return setFormError(captcha.blocker);
 
     setBusy(true);
+    const check = await captcha.getToken();
+    if (!check) return setBusy(false);
     const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email,
       password: parsed.data.password,
       options: {
-        captchaToken: captcha.token,
+        captchaToken: check.token,
         emailRedirectTo: `${window.location.origin}/dashboard`,
       },
     });
     setBusy(false);
-    captcha.reset();
-    if (error) return setFormError(authErrorMessage(error));
+    if (error) {
+      captcha.refresh();
+      return setFormError(authErrorMessage(error));
+    }
     // No session means Supabase sent a confirmation email first.
     if (!data.session) setSentTo(parsed.data.email);
   }
@@ -67,8 +71,8 @@ export default function Signup() {
           error={errors.confirm}
         />
         {captcha.widget}
-        <Button type="submit" disabled={busy || captcha.waitText !== null}>
-          {busy ? "Creating account…" : (captcha.waitText ?? "Create account")}
+        <Button type="submit" disabled={busy}>
+          {busy ? (captcha.checking ? "Security check ho raha hai…" : "Creating account…") : "Create account"}
         </Button>
       </form>
       <p className="mt-6 text-center text-base">

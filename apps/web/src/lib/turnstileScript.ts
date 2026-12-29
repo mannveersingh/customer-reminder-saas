@@ -16,15 +16,17 @@ declare global {
 
 let scriptLoad: Promise<TurnstileApi> | undefined;
 
-// Loads the script once, only on pages that need it.
-export function loadTurnstile(): Promise<TurnstileApi> {
+// Loads the script once, only on pages that need it. `again`: the first download failed or hangs,
+// so ask for it once more; whichever arrives first is used.
+export function loadTurnstile(again = false): Promise<TurnstileApi> {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (again) scriptLoad = undefined;
   scriptLoad ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     script.async = true;
     script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("Turnstile missing")));
     script.onerror = () => {
-      scriptLoad = undefined; // try again next time
       script.remove();
       reject(new Error("Turnstile failed to load"));
     };
@@ -37,5 +39,5 @@ export function loadTurnstile(): Promise<TurnstileApi> {
 export const needsTurnstile = (path: string) => /^\/(login|signup|forgot-password)\/?$|^\/s\/[^/]+/.test(path);
 
 export function preloadTurnstile(path: string) {
-  if (SITE_KEY && needsTurnstile(path)) loadTurnstile().catch(() => {}); // the widget shows the problem
+  if (SITE_KEY && needsTurnstile(path)) loadTurnstile().catch(() => {}); // securityCheck.ts tries again
 }

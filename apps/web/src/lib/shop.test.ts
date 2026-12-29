@@ -173,7 +173,7 @@ describe("order errors on the shop page", () => {
     answer(403, { error: "Security check failed. Please wait for a new check and try again.", code: "turnstile_failed" });
     const result = await send();
     expect(result).toEqual({ ok: false, failure: { status: 403, error: ORDER_MESSAGES.checkFailed, code: "turnstile_failed" } });
-    for (const text of [ORDER_MESSAGES.checkFailed, ORDER_MESSAGES.checkPending]) expect(text).not.toMatch(/internet/i);
+    expect(ORDER_MESSAGES.checkFailed).not.toMatch(/internet/i);
   });
 
   it("shows the server's own message when it refused the order", async () => {

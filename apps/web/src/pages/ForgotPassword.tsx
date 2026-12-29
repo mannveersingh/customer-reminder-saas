@@ -22,13 +22,17 @@ export default function ForgotPassword() {
     if (captcha.blocker) return setFormError(captcha.blocker);
 
     setBusy(true);
+    const check = await captcha.getToken();
+    if (!check) return setBusy(false);
     const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
       redirectTo: `${window.location.origin}/reset-password`,
-      captchaToken: captcha.token,
+      captchaToken: check.token,
     });
     setBusy(false);
-    captcha.reset();
-    if (error) return setFormError(authErrorMessage(error));
+    if (error) {
+      captcha.refresh();
+      return setFormError(authErrorMessage(error));
+    }
     setSentTo(parsed.data.email);
   }
 
@@ -53,8 +57,8 @@ export default function ForgotPassword() {
       <form onSubmit={onSubmit} noValidate>
         <TextField label="Email" name="email" type="email" inputMode="email" autoComplete="email" error={errors.email} />
         {captcha.widget}
-        <Button type="submit" disabled={busy || captcha.waitText !== null}>
-          {busy ? "Bhej rahe hain…" : (captcha.waitText ?? "Link bhejo")}
+        <Button type="submit" disabled={busy}>
+          {busy ? (captcha.checking ? "Security check ho raha hai…" : "Bhej rahe hain…") : "Link bhejo"}
         </Button>
       </form>
       <p className="mt-6 text-center text-base">

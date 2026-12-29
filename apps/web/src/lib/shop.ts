@@ -161,8 +161,7 @@ export type OrderFailure = { status: number; error: string; code?: string; unava
 // Only a request that got no answer may blame the internet. A failed security check never does.
 export const ORDER_MESSAGES = {
   network: "Order nahi gaya. Internet check karo aur phir try karo.",
-  checkFailed: "Security check pass nahi hua. Naya check ho raha hai, ek second ruko, phir “Phir try karo” dabao.",
-  checkPending: "Security check ho raha hai, ek second ruko.",
+  checkFailed: "Security check pass nahi hua. “Phir try karo” dabao.",
   // The order was saved. Trying again sends the same request id, so the same order comes back.
   cutOff: "Jawab poora nahi aaya. “Phir try karo” dabao: order do baar nahi banega.",
   server: "Order nahi ho paya. Phir try karo.",

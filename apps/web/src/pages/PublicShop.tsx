@@ -16,7 +16,6 @@ import {
   loadPlacedOrder,
   loadShop,
   moveSaved,
-  ORDER_MESSAGES,
   placeOrder,
   requestIdFor,
   saveBuyer,
@@ -35,6 +34,7 @@ import {
   type ShopBusiness,
   type ShopProduct,
 } from "../lib/shop";
+import { startSecurityCheck } from "../lib/securityCheck";
 import { shopDescription, shopTitle } from "../lib/shopHead";
 import { countVisit, visitorFor } from "../lib/visits";
 import { useLoad } from "../lib/useLoad";
@@ -162,6 +162,12 @@ function Shop({ business, products, reload }: ShopProps) {
   const lines = products.filter((p) => cart[p.id] > 0).map((p) => ({ product: p, qty: cart[p.id] }));
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((sum, l) => sum + l.product.price_paise * l.qty, 0);
+
+  // Something in the cart: start the security check now, so checkout doesn't have to wait for it.
+  const willOrder = lines.length > 0 && !placed && business.type !== "service" && business.is_open;
+  useEffect(() => {
+    if (willOrder) startSecurityCheck();
+  }, [willOrder]);
 
   // The pay button in the customer's email: /s/<shop>?order=<id>.
   const linked = params.get("order");
@@ -302,15 +308,11 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
     const parsed = orderCustomerSchema.safeParse(buyer);
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
-    // The button stays off until the security check gives a token. This covers Enter in a field.
-    const token = captcha.token;
-    if (!token) {
-      const why = captcha.status === "failed" && captcha.blocker ? captcha.blocker : ORDER_MESSAGES.checkPending;
-      return setFailure({ status: 0, error: why });
-    }
+    if (captcha.blocker) return setFailure({ status: 0, error: captcha.blocker });
 
-    setBusy(true);
-    captcha.reset(); // a token works once: from here on, the next try waits for a new one
+    setBusy(true); // also locks the form and the quantities, so the order is what the screen shows
+    const check = await captcha.getToken();
+    if (!check?.token) return setBusy(false);
     const items = lines.map((l) => ({ product_id: l.product.id, qty: l.qty }));
     const cart = Object.fromEntries(items.map((i) => [i.product_id, i.qty]));
     const result = await placeOrder({
@@ -318,12 +320,13 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
       request_id: requestIdFor(business.slug, cart, parsed.data),
       items,
       customer: parsed.data,
-      turnstile_token: token,
+      turnstile_token: check.token,
       visitor: visitorFor(business.id) ?? undefined,
     });
     setBusy(false);
     if (result.ok) return onPlaced(result.placed);
 
+    captcha.refresh(); // the token is used up
     setFailure(result.failure);
     if (result.failure.unavailable?.length) onUnavailable(result.failure.unavailable);
     else if (result.failure.code === "shop_closed") reload();
@@ -339,6 +342,7 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
       <button type="button" onClick={onBack} className="mb-3 py-3 text-base font-medium text-accent">
         ‹ Aur saaman jodo
       </button>
+      <fieldset disabled={busy} className="contents">
       <Card title="Aapka order">
         <ul className="divide-y divide-gray-200">
           {lines.map(({ product, qty }) => (
@@ -408,13 +412,14 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
         )}
         {/* After the monthly limit, trying again can't work; WhatsApp above is the way. */}
         {!fallback && (
-          <Button type="submit" disabled={busy || lines.length === 0 || captcha.waitText !== null}>
+          <Button type="submit" disabled={busy || lines.length === 0}>
             {busy
-              ? "Order bhej rahe hain…"
-              : (captcha.waitText ?? (canRetry ? "Phir try karo" : `Order bhejo · ${formatPaise(total)}`))}
+              ? captcha.checking ? "Security check ho raha hai…" : "Order bhej rahe hain…"
+              : canRetry ? "Phir try karo" : `Order bhejo · ${formatPaise(total)}`}
           </Button>
         )}
       </form>
+      </fieldset>
     </Frame>
   );
 }

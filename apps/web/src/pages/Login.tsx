@@ -32,13 +32,17 @@ export default function Login() {
     if (captcha.blocker) return setFormError(captcha.blocker);
 
     setBusy(true);
+    const check = await captcha.getToken();
+    if (!check) return setBusy(false);
     const { error } = await supabase.auth.signInWithPassword({
       ...parsed.data,
-      options: { captchaToken: captcha.token },
+      options: { captchaToken: check.token },
     });
     setBusy(false);
-    captcha.reset();
-    if (error) setFormError(authErrorMessage(error));
+    if (error) {
+      captcha.refresh();
+      setFormError(authErrorMessage(error));
+    }
   }
 
   return (
@@ -55,8 +59,8 @@ export default function Login() {
           error={errors.password}
         />
         {captcha.widget}
-        <Button type="submit" disabled={busy || captcha.waitText !== null}>
-          {busy ? "Logging in…" : (captcha.waitText ?? "Login")}
+        <Button type="submit" disabled={busy}>
+          {busy ? (captcha.checking ? "Security check ho raha hai…" : "Logging in…") : "Login"}
         </Button>
       </form>
       <div className="mt-6 space-y-4 text-center text-base">
