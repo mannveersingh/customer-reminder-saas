@@ -8,6 +8,77 @@
   --color-accent-soft: #f0fdf4;
 }
 
+/* The colours a shop can choose for its page (lib/themes.ts). Each has enough contrast for white
+   text on the first one. */
+[data-theme="blue"] {
+  --color-accent: #1d4ed8;
+  --color-accent-dark: #1e40af;
+  --color-accent-soft: #eff6ff;
+}
+[data-theme="red"] {
+  --color-accent: #b91c1c;
+  --color-accent-dark: #991b1b;
+  --color-accent-soft: #fef2f2;
+}
+[data-theme="orange"] {
+  --color-accent: #c2410c;
+  --color-accent-dark: #9a3412;
+  --color-accent-soft: #fff7ed;
+}
+[data-theme="purple"] {
+  --color-accent: #7e22ce;
+  --color-accent-dark: #6b21a8;
+  --color-accent-soft: #faf5ff;
+}
+[data-theme="pink"] {
+  --color-accent: #be185d;
+  --color-accent-dark: #9d174d;
+  --color-accent-soft: #fdf2f8;
+}
+[data-theme="teal"] {
+  --color-accent: #0f766e;
+  --color-accent-dark: #115e59;
+  --color-accent-soft: #f0fdfa;
+}
+[data-theme="brown"] {
+  --color-accent: #7c4a21;
+  --color-accent-dark: #5c3516;
+  --color-accent-soft: #fbf6f0;
+}
+
+/* Shop page: small movements, only opacity and transform, so cheap phones stay smooth. Nothing
+   moves for people who asked their phone for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.3s ease-out;
+  }
+  .bump {
+    animation: bump 0.25s ease-out;
+  }
+  .press {
+    transition: transform 0.15s;
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) {
+    .press:hover {
+      transform: translateY(-2px);
+    }
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes bump {
+  50% {
+    transform: scale(1.12);
+  }
+}
+
 /* index.html: the "page isn't opening" line appears only after 8 seconds. */
 @keyframes late {
   from {

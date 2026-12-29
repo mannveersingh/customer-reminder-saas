@@ -1,10 +1,11 @@
 import { formatPaise } from "./money";
+import type { ThemeId } from "./themes";
 import { supabase } from "./supabase";
 import { must } from "./useLoad";
 import { uuid } from "./uuid";
 import { formatPhone } from "./validation";
 
-// What anyone can see about a shop: public_shop() in 0009_brand_product.sql. It finds
+// What anyone can see about a shop: public_shop() in 0011_shop_insights.sql. It finds
 // one business by its exact link; nobody can list them all.
 export type ShopBusiness = {
   id: string;
@@ -24,8 +25,31 @@ export type ShopBusiness = {
   weekly_off: number | null;
   list_in_search: boolean;
   online_payment: "live" | "test" | null; // the shop's own Razorpay account
+  tagline: string | null;
+  about: string | null;
+  owner_name: string | null;
+  owner_photo_path: string | null;
+  theme: ThemeId;
+  instagram_url: string | null;
+  facebook_url: string | null;
+  youtube_url: string | null;
+  x_url: string | null;
+  maps_url: string | null;
+  pincode: string | null;
+  lat: number | null;
+  lng: number | null;
 };
-export type ShopProduct = { id: string; name: string; price_paise: number; unit: string | null; image_path: string | null };
+export type ShopProduct = {
+  id: string;
+  name: string;
+  price_paise: number;
+  mrp_paise: number | null;
+  unit: string | null;
+  image_path: string | null;
+  category: string | null;
+  food_type: "veg" | "nonveg" | null;
+  few_left: boolean;
+};
 
 // Null if no business has this link. Closed shops and service businesses come with no
 // products; the rest with their available products (at most 500), in menu order.
@@ -61,6 +85,15 @@ function write(key: string, value: unknown) {
 
 export const savedCart = (slug: string) => read<Cart>(`shop:${slug}:cart`, {});
 export const saveCart = (slug: string, cart: Cart) => write(`shop:${slug}:cart`, cart);
+// The shop changed its link: what this phone kept under the old one moves along.
+export function moveSaved(from: string, to: string) {
+  for (const part of ["cart", "placed", "request"]) {
+    const value = read<unknown>(`shop:${from}:${part}`, null);
+    if (value !== null && read<unknown>(`shop:${to}:${part}`, null) === null) write(`shop:${to}:${part}`, value);
+    write(`shop:${from}:${part}`, null);
+  }
+}
+
 export const savedBuyer = () => read<Buyer>("shop:buyer", { name: "", phone: "", address: "" });
 export const saveBuyer = (buyer: Buyer) => write("shop:buyer", buyer);
 
@@ -141,6 +174,7 @@ export async function placeOrder(body: {
   items: { product_id: string; qty: number }[];
   customer: Buyer;
   turnstile_token: string;
+  visitor?: string; // visits.ts
 }): Promise<{ ok: true; placed: PlacedOrder } | { ok: false; failure: OrderFailure }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);

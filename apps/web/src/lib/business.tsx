@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import type { Role } from "./staff";
 import { supabase } from "./supabase";
+import type { ThemeId } from "./themes";
+import { must } from "./useLoad";
 import type { SavedTemplates } from "./templates";
 
 export type BusinessType = "shop" | "service" | "both";
@@ -27,11 +30,28 @@ export type Business = {
   weekly_off: number | null; // 0 = Sunday
   list_in_search: boolean;
   message_templates: SavedTemplates;
+  // The shop page as a website (0011_shop_insights.sql)
+  tagline: string | null;
+  about: string | null;
+  owner_name: string | null;
+  owner_photo_path: string | null;
+  theme: ThemeId;
+  instagram_url: string | null;
+  facebook_url: string | null;
+  youtube_url: string | null;
+  x_url: string | null;
+  maps_url: string | null;
+  pincode: string | null;
+  lat: number | null;
+  lng: number | null;
+  staff_can_edit_price: boolean; // 0010_staff_links.sql
 };
 
 export const BUSINESS_COLUMNS =
   "id, name, slug, type, city, whatsapp_number, upi_id, is_open, plan, plan_expires_at, slug_changed_at, " +
-  "logo_path, cover_path, category, address, opens_at, closes_at, weekly_off, list_in_search, message_templates";
+  "logo_path, cover_path, category, address, opens_at, closes_at, weekly_off, list_in_search, message_templates, " +
+  "tagline, about, owner_name, owner_photo_path, theme, instagram_url, facebook_url, youtube_url, x_url, maps_url, " +
+  "pincode, lat, lng, staff_can_edit_price";
 
 export function hasShop(type: BusinessType) {
   return type === "shop" || type === "both";
@@ -54,7 +74,7 @@ export function publicLink(slug: string) {
   return `${window.location.origin}/s/${slug}`;
 }
 
-// Columns an owner may change. The database refuses any other column (see the grants in 0001 and 0009).
+// Columns an owner may change. The database refuses any other column (see the grants in 0001, 0009, 0010 and 0011).
 type BusinessChanges = Partial<Omit<Business, "id" | "plan" | "plan_expires_at" | "slug_changed_at">>;
 
 // What is still missing for a good shop page and link preview.
@@ -78,42 +98,68 @@ export async function updateBusiness(id: string, changes: BusinessChanges) {
   return { business: data as unknown as Business | null, error };
 }
 
+// A shop this login may open: its own (at most one) or one where it works (0010).
+export type Shop = { business_id: string; name: string; role: Role; active: boolean };
+
 type BusinessState = {
   userId: string;
   status: "loading" | "error" | "ready";
-  business: Business | null; // null = not created yet (show onboarding)
+  business: Business | null; // the shop that is open now; null = none yet (show onboarding)
+  role: Role; // in that shop. The database checks it again on every request.
+  shops: Shop[];
+  openShop: (id: string) => void;
   setBusiness: (business: Business) => void;
   reload: () => void;
 };
+
+const shopKey = (userId: string) => `shop-open:${userId}`;
+function lastShop(userId: string) {
+  try {
+    return localStorage.getItem(shopKey(userId));
+  } catch {
+    return null;
+  }
+}
+function rememberShop(userId: string, id: string) {
+  try {
+    localStorage.setItem(shopKey(userId), id);
+  } catch {
+    // the first shop opens next time
+  }
+}
 
 const BusinessContext = createContext<BusinessState | null>(null);
 
 export function BusinessProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [status, setStatus] = useState<BusinessState["status"]>("loading");
   const [business, setBusinessState] = useState<Business | null>(null);
+  const [shops, setShops] = useState<Shop[]>([]);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let ignore = false;
-    // Filter by owner: an admin can read every business, so RLS alone is not enough here.
-    // The oldest business is "the" business for now.
-    supabase
-      .from("businesses")
-      .select(BUSINESS_COLUMNS)
-      .eq("owner_id", userId)
-      .order("created_at")
-      .limit(1)
-      .maybeSingle()
-      .then(({ data, error }) => {
+    // my_businesses() and not a plain select: an admin can read every business.
+    async function load() {
+      const list = must(await supabase.rpc("my_businesses")) as Shop[];
+      const usable = list.filter((s) => s.active);
+      // The shop that was open last, else their own, else the first one they work in.
+      const open = usable.find((s) => s.business_id === lastShop(userId)) ?? usable[0];
+      const row = open ? must(await supabase.from("businesses").select(BUSINESS_COLUMNS).eq("id", open.business_id).maybeSingle()) : null;
+      return { list, row: row as unknown as Business | null };
+    }
+    load().then(
+      ({ list, row }) => {
         if (ignore) return;
-        if (error) {
-          console.error("Could not load business", error);
-          setStatus("error");
-          return;
-        }
-        setBusinessState(data as unknown as Business | null);
+        setShops(list);
+        setBusinessState(row);
         setStatus("ready");
-      });
+      },
+      (error: unknown) => {
+        if (ignore) return;
+        console.error("Could not load business", error);
+        setStatus("error");
+      },
+    );
     return () => {
       ignore = true;
     };
@@ -129,8 +175,18 @@ export function BusinessProvider({ userId, children }: { userId: string; childre
     setAttempt((a) => a + 1);
   }, []);
 
+  const openShop = useCallback(
+    (id: string) => {
+      rememberShop(userId, id);
+      reload();
+    },
+    [userId, reload],
+  );
+
+  const role = shops.find((s) => s.business_id === business?.id)?.role ?? "staff";
+
   return (
-    <BusinessContext.Provider value={{ userId, status, business, setBusiness, reload }}>
+    <BusinessContext.Provider value={{ userId, status, business, role, shops, openShop, setBusiness, reload }}>
       {children}
     </BusinessContext.Provider>
   );
@@ -144,7 +200,8 @@ export function useBusiness() {
 
 // For pages inside the dashboard, where the layout has already loaded the business.
 export function useCurrentBusiness() {
-  const { business, setBusiness } = useBusiness();
+  const { business, setBusiness, role } = useBusiness();
   if (!business) throw new Error("No business loaded");
-  return { business, setBusiness };
+  // manages: everything except the owner's settings. The staff role only has orders and stock.
+  return { business, setBusiness, role, isOwner: role === "owner", manages: role !== "staff" };
 }

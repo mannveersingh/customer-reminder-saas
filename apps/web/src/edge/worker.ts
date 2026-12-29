@@ -43,6 +43,14 @@ export async function shopPage(config: EdgeConfig, env: EdgeEnv, url: URL): Prom
     env.ASSETS.fetch(new Request(new URL("/", url))),
     slug && slug.length <= 50 ? loadShop(config, slug) : null,
   ]);
+  // The shop has a new link: old posters and WhatsApp messages still arrive. Kept for one hour
+  // only, because the shop may change its link again, even back to this one.
+  if (shop && slug && shop.slug !== slug && /^[a-z0-9-]{3,50}$/.test(shop.slug)) {
+    return new Response(null, {
+      status: 301,
+      headers: { ...config.headers, Location: `/s/${shop.slug}${url.search}`, "Cache-Control": "public, max-age=3600" },
+    });
+  }
   let html = (await shell.text()).replace(/\s*<link rel="manifest"[^>]*>/, "");
   if (shop) {
     try {

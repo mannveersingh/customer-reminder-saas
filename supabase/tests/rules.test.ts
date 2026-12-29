@@ -13,7 +13,7 @@ const setSlug = (who: string, slug: string) =>
   [owner(who), "update public.businesses set slug = $1 where owner_id = $2", [slug, who]] as const;
 
 describe("slug validation", () => {
-  it.each(["sharma-kirana", "abc", "shop-24x7", "a".repeat(50)])("accepts %s", (slug) =>
+  it.each(["sharma-kirana", "abc", "shop-24x7", "a".repeat(30)])("accepts %s", (slug) =>
     rolledBack(db, async (sql) => {
       expect(await sql(...setSlug(OWNER_A, slug))).toMatchObject({ affected: 1, error: undefined });
     }),
@@ -21,7 +21,7 @@ describe("slug validation", () => {
 
   it.each([
     "ab",
-    "a".repeat(51),
+    "a".repeat(31),
     "Sharma",
     "sharma kirana",
     "sharma--kirana",
@@ -36,7 +36,7 @@ describe("slug validation", () => {
     "refund",
   ])("refuses %s", (slug) =>
     rolledBack(db, async (sql) => {
-      expect((await sql(...setSlug(OWNER_A, slug))).error).toMatch(/businesses_slug_check/);
+      expect((await sql(...setSlug(OWNER_A, slug))).error).toMatch(/^(Link|Ye link) /);
     }),
   );
 
@@ -45,12 +45,10 @@ describe("slug validation", () => {
       expect((await sql(...setSlug(OWNER_A, "demo-cooling"))).error).toMatch(/businesses_slug_key/);
     }));
 
-  it("allows one change only", () =>
+  it("allows one change in 30 days", () =>
     rolledBack(db, async (sql) => {
       expect((await sql(...setSlug(OWNER_A, "demo-kirana-pune"))).error).toBeUndefined();
-      expect((await sql(...setSlug(OWNER_A, "demo-kirana-pune-2"))).error).toBe(
-        "Your link was already changed once. Contact support to change it again.",
-      );
+      expect((await sql(...setSlug(OWNER_A, "demo-kirana-pune-2"))).error).toMatch(/^Link mahine mein ek hi baar/);
     }));
 
   it("keeps an old link reserved, so nobody else can take over its posters and QR codes", () =>
@@ -61,7 +59,7 @@ describe("slug validation", () => {
       const free = await sql(owner(OWNER_B), "select public.slug_available('demo-kirana') as ok");
       expect(free.rows[0].ok).toBe(false);
       // A refused change reserves nothing.
-      expect((await sql(...setSlug(OWNER_A, "demo-kirana-pune-2"))).error).toMatch(/already changed once/);
+      expect((await sql(...setSlug(OWNER_A, "demo-kirana-pune-2"))).error).toMatch(/^Link mahine mein ek hi baar/);
       const reserved = await sql("postgres", "select slug, business_id from public.retired_slugs");
       expect(reserved.rows).toEqual([{ slug: "demo-kirana", business_id: SHOP }]);
     }));

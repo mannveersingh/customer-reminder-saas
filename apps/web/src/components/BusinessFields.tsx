@@ -60,25 +60,28 @@ export function TypePicker({ value, onChange }: { value: BusinessType | null; on
   );
 }
 
-export const SLUG_TAKEN = "Ye link kisi aur ne le liya hai. Apne area ya sheher ka naam jod kar dekho.";
+export const SLUG_TAKEN = "Pehle se liya hua hai. Apne area ya sheher ka naam jod kar dekho.";
+const SLUG_BLOCKED = "Ye naam nahi le sakte. Koi aur likho.";
 
 type SlugStatus =
-  | { state: "empty" | "current" | "checking" | "available" | "taken" | "error" }
+  | { state: "empty" | "current" | "checking" | "available" | "taken" | "blocked" | "error" }
   | { state: "invalid"; message: string };
+
+// slug_check() in 0010_staff_links.sql. The database checks again when the link is saved.
+const ANSWERS: Record<string, "current" | "available" | "taken"> = { ok: "available", yours: "current", taken: "taken" };
 
 // Checks the rules right away and, after a short pause in typing, whether the link is free.
 export function useSlugCheck(slug: string, currentSlug?: string): SlugStatus {
   const parsed = slugSchema.safeParse(slug);
   const shouldCheck = parsed.success && slug !== currentSlug;
-  const [result, setResult] = useState<{ slug: string; state: "available" | "taken" | "error" } | null>(null);
+  const [result, setResult] = useState<{ slug: string; state: "current" | "available" | "taken" | "blocked" | "error" } | null>(null);
 
   useEffect(() => {
     if (!shouldCheck) return;
     let ignore = false;
     const timer = setTimeout(async () => {
-      // Also false for a link another business gave up: it stays reserved for them.
-      const { data, error } = await supabase.rpc("slug_available", { p_slug: slug });
-      if (!ignore) setResult({ slug, state: error ? "error" : data === true ? "available" : "taken" });
+      const { data, error } = await supabase.rpc("slug_check", { p_slug: slug });
+      if (!ignore) setResult({ slug, state: error ? "error" : (ANSWERS[data as string] ?? "blocked") });
     }, 400);
     return () => {
       ignore = true;
@@ -87,16 +90,23 @@ export function useSlugCheck(slug: string, currentSlug?: string): SlugStatus {
   }, [slug, shouldCheck]);
 
   if (slug === "") return { state: "empty" };
+  if (slug === currentSlug) return { state: "current" }; // also an older, longer link
   if (!parsed.success) return { state: "invalid", message: parsed.error.issues[0].message };
-  if (slug === currentSlug) return { state: "current" };
   if (result?.slug !== slug) return { state: "checking" };
   return { state: result.state };
 }
 
+// Why this link can't be used, or undefined.
+export function slugProblem(status: SlugStatus): string | undefined {
+  if (status.state === "invalid") return status.message;
+  if (status.state === "taken") return SLUG_TAKEN;
+  if (status.state === "blocked") return SLUG_BLOCKED;
+}
+
 const STATUS_TEXT: Partial<Record<SlugStatus["state"], { text: string; className: string }>> = {
-  checking: { text: "Checking…", className: "text-gray-600" },
-  available: { text: "✓ Available", className: "font-semibold text-accent" },
-  current: { text: "This is your current link", className: "text-gray-600" },
+  checking: { text: "Dekh rahe hain…", className: "text-gray-600" },
+  available: { text: "✓ Ye naam mil sakta hai", className: "font-semibold text-accent" },
+  current: { text: "Ye abhi aapka link hai", className: "text-gray-600" },
   error: { text: "Abhi check nahi hua. Aap aage badh sakte ho.", className: "text-gray-600" },
 };
 
@@ -110,23 +120,23 @@ type SlugFieldProps = {
 
 export function SlugField({ value, onChange, status, error, note }: SlugFieldProps) {
   const shown = STATUS_TEXT[status.state];
-  const statusError = status.state === "invalid" ? status.message : status.state === "taken" ? SLUG_TAKEN : undefined;
   return (
     <TextField
-      label="Your link (Aapka link)"
+      label="Aapka link"
       value={value}
       onChange={(e) => onChange(cleanSlugInput(e.target.value))}
       autoCapitalize="none"
       autoCorrect="off"
       spellCheck={false}
-      maxLength={50}
-      error={error || statusError}
+      maxLength={30}
+      error={error || slugProblem(status)}
       hint={
         <>
           <span className="block break-all">{publicLink(value || "your-link")}</span>
           <span aria-live="polite" className={`block ${shown?.className ?? ""}`}>
             {shown?.text}
           </span>
+          <span className="block">Chhote English akshar, number aur hyphen (-). 3 se 30 akshar.</span>
           {note && <span className="block">{note}</span>}
         </>
       }

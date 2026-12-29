@@ -5,7 +5,7 @@ import { LogoutButton } from "../components/Session";
 import { useToast } from "../components/Toast";
 import { Alert, Badge, Button, buttonClass, EmptyState, Heading, Loading, PageError, Screen, TextField } from "../components/ui";
 import { APP_NAME } from "../config";
-import { adminBusinesses, isAdmin, pendingPlanPayments, reviewPlanPayment, type PendingPlanPayment } from "../lib/admin";
+import { adminBusinesses, allowLinkChange, isAdmin, pendingPlanPayments, reviewPlanPayment, type PendingPlanPayment } from "../lib/admin";
 import { useBusiness } from "../lib/business";
 import { dayOf, formatDay, formatTime, todayIST } from "../lib/dates";
 import { dbErrorMessage } from "../lib/errors";
@@ -121,12 +121,33 @@ function AdminPanel() {
                   {formatDay(dayOf(b.created_at), today)}
                 </span>
               </p>
+              <AllowLinkChange id={b.id} name={b.name} />
             </li>
           ))}
         </ul>
       )}
       {businesses.data?.length === 200 && <p className="mt-2 text-sm text-gray-600">Showing the newest 200. Search to find others.</p>}
     </main>
+  );
+}
+
+function AllowLinkChange({ id, name }: { id: string; name: string }) {
+  const confirm = useConfirm();
+  const toast = useToast();
+  async function allow() {
+    const ok = await confirm({
+      title: `Let ${name} change its link again?`,
+      message: "Shops can change their link once in 30 days. This allows one more change now. The old link keeps working.",
+      confirmLabel: "Haan, allow karo",
+    });
+    if (!ok) return;
+    const error = await allowLinkChange(id);
+    toast(error ? dbErrorMessage(error) : `${name} can change its link now.`);
+  }
+  return (
+    <button type="button" onClick={allow} className="min-h-12 text-base font-medium text-accent underline">
+      Allow link change
+    </button>
   );
 }
 

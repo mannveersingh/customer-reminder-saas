@@ -39,7 +39,7 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Your business:</strong> name, public link, type, city, WhatsApp number, UPI ID, open or closed, your plan, and
-          the profile you fill in (photos, what you sell, address, opening hours). Everything on your shop page is public. Your page can appear in
+          the profile you fill in (photos, owner name and photo if you add them, about, what you sell, address and map pin, opening hours, social links). Everything on your shop page is public. Your page can appear in
           Google; you can turn that off in Settings.
         </li>
         <li>
@@ -50,6 +50,17 @@ export default function Privacy() {
           <strong>Public orders:</strong> the name, mobile number, address or note, email (optional), UTR (if they pay by UPI)
           and items a customer enters when ordering from a
           shop&apos;s page. The order goes to that shop.
+        </li>
+        <li>
+          <strong>Visits to a shop&apos;s page:</strong> to show the shop how many people looked at its page and products, the browser
+          keeps a random number for that one shop, new every 90 days. Another shop gets a different number, so nobody can follow a person from shop to
+          shop. We do not read anything about the phone (no fingerprinting). If the person orders from that shop, the shop can see when
+          that customer last opened its page; not after the customer said STOP. Single visits are deleted after 90 days and only totals per day stay.
+          Browsers that send &quot;Do Not Track&quot; or &quot;Global Privacy Control&quot; are not counted.
+        </li>
+        <li>
+          <strong>Staff logins:</strong> if a business invites staff, their email address and role, and a log of what was changed in the
+          shop and by whom. Only the owner sees this log.
         </li>
         <li>
           <strong>Online payments:</strong> if a shop connects its own Razorpay account, we keep its Razorpay keys in encrypted form,
@@ -82,6 +93,7 @@ export default function Privacy() {
       <ul>
         <li>We never sell your customers&apos; data or give it to other businesses.</li>
         <li>We never contact your customers ourselves.</li>
+        <li>Inside a business, only the people the owner invited can see its data, and only what their role needs.</li>
         <li>Each business can see only its own data. This is enforced by rules in the database, not just by the app screens.</li>
         <li>
           Save only people who are your customers, and let them know you keep their details for orders, service and reminders.

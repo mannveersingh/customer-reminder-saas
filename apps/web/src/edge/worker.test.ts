@@ -28,6 +28,16 @@ describe("shop page HTML", () => {
     expect(JSON.parse(asked.mock.calls[0][1]!.body as string)).toEqual({ p_slug: "sharma-kirana" });
   });
 
+  it("sends an old link on to the shop's new one, but not for ever", async () => {
+    answer(shop);
+    const res = await open("/s/old-name?utm=wa");
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe("/s/sharma-kirana?utm=wa");
+    expect(res.headers.get("Cache-Control")).toContain("max-age=3600");
+    answer({ ...shop, slug: "/evil.example" }); // never anything but a shop link
+    expect((await open("/s/old-name")).status).toBe(200);
+  });
+
   it("answers 404 for a shop that isn't there, without asking about odd addresses", async () => {
     const asked = answer(null);
     expect((await open("/s/nobody")).status).toBe(404);

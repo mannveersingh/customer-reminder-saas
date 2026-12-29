@@ -12,7 +12,7 @@ import { BackToSettings } from "./Settings";
 export default function Messages() {
   const { business } = useCurrentBusiness();
   const ids = TEMPLATE_IDS.filter((id) =>
-    id === "service" || id === "amc" ? hasService(business.type) : id === "reorder" || id === "order" ? hasShop(business.type) : true,
+    id === "service" || id === "amc" ? hasService(business.type) : id === "reorder" || id === "order" || id === "back" ? hasShop(business.type) : true,
   );
   return (
     <>

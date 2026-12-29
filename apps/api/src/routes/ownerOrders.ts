@@ -7,7 +7,7 @@ import { userId } from "../lib/supabase";
 import { parseJson } from "../lib/validate";
 import type { AppEnv } from "../types";
 
-// The dashboard changes an order in Supabase itself (as the owner, with RLS), then calls this
+// The dashboard changes an order in Supabase itself (as the owner or staff, with RLS), then calls this
 // so the customer gets an email. The email always follows what is saved in the database: the
 // request can't choose the text, the address or the state, only which change to look at.
 const notifySchema = z.object({ event: z.enum(["status", "payment"]) });

@@ -7,6 +7,7 @@ import { shopDescription, shopHead, shopTitle, type ShopForHead } from "./shopHe
 export const shop: ShopForHead = {
   name: "Sharma Kirana", slug: "sharma-kirana", type: "shop", whatsapp_number: "9000000001", city: "Jaipur", category: "Kirana store",
   address: "12 Main Bazaar", logo_path: null, cover_path: null, opens_at: "09:00", closes_at: "21:00", weekly_off: 0, list_in_search: true,
+  tagline: null, about: null, pincode: null, lat: null, lng: null, maps_url: null, instagram_url: null, facebook_url: null, youtube_url: null, x_url: null,
   products: [{ name: "Atta", price_paise: 28200 }, { name: "Chawal", price_paise: 6000 }],
 };
 
@@ -58,6 +59,21 @@ describe("shop preview", () => {
     expect(JSON.stringify(data)).not.toMatch(/rating|review/i);
     const bare = shopHead({ ...shop, products: [], opens_at: null, city: null, address: null, whatsapp_number: null }, "https://db.example").jsonLd!;
     expect(Object.keys(bare).sort()).toEqual(["@context", "@type", "description", "name", "url"]);
+  });
+});
+
+describe("shop identity for Google", () => {
+  const data = (s: Partial<ShopForHead>) => shopHead({ ...shop, ...s }, "https://db.example").jsonLd as Record<string, any>;
+  it("has the shop's other pages, map pin, PIN code and its own words", () => {
+    const d = data({ instagram_url: "https://instagram.com/sharma", youtube_url: "https://youtube.com/@sharma", pincode: "302001", lat: 26.9, lng: 75.8, about: "1990 se." });
+    expect(d.sameAs).toEqual(["https://instagram.com/sharma", "https://youtube.com/@sharma"]);
+    expect(d.geo).toEqual({ "@type": "GeoCoordinates", latitude: 26.9, longitude: 75.8 });
+    expect(d.address.postalCode).toBe("302001");
+    expect(d.hasMap).toContain("google.com/maps");
+    expect(d.description).toBe("1990 se.");
+  });
+  it("never passes on a link of another site", () => {
+    expect(data({ x_url: "javascript:alert(1)", facebook_url: "https://facebook.com.evil.example/x" }).sameAs).toBeUndefined();
   });
 });
 

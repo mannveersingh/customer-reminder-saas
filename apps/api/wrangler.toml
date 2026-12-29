@@ -2,6 +2,10 @@ name = "customer-reminder-api"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
+# Every night at 02:30 in India: old shop page visits become daily counts (src/index.ts).
+[triggers]
+crons = ["0 21 * * *"]
+
 # Settings come from secrets only: never put their values in this file.
 # Production: `npx wrangler secret put NAME` (see docs/SETUP.md). Local dev: apps/api/.dev.vars.
 #   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TURNSTILE_SECRET_KEY,

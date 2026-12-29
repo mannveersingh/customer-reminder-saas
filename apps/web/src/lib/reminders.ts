@@ -68,6 +68,17 @@ export function reminderMessage(r: ReminderInput): string {
   return `${renderTemplate(text, values)}\n\n${STOP}`;
 }
 
+// For someone who has not ordered for a while. A reminder too: never for customers who said STOP.
+export function comeBackMessage(customerName: string, lastOn: string, shop: Sender, today: string): string {
+  const text = renderTemplate(templateText("back", shop.message_templates), {
+    customer: customerName,
+    shop: shop.name,
+    last_date: formatDay(lastOn, today),
+    link: shopLink(shop.slug),
+  });
+  return `${text}\n\n${STOP}`;
+}
+
 type OrderForMessage = {
   id: string;
   created_at: string;

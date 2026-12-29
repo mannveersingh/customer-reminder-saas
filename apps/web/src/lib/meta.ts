@@ -63,6 +63,7 @@ User-agent: *
 Disallow: /dashboard
 Disallow: /admin
 Disallow: /onboarding
+Disallow: /join
 Disallow: /bill/
 Disallow: /reset-password
 

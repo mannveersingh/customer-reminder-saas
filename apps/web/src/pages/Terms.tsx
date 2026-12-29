@@ -31,7 +31,8 @@ export default function Terms() {
       <h2>3. Your account</h2>
       <p>
         Keep your password safe; you are responsible for what is done in your account. If you think someone else has used it, change
-        your password and write to {email}.
+        your password and write to {email}. If you invite staff, you decide what role they get, and you are responsible for what they do in
+        your shop; remove them when they stop working for you.
       </p>
 
       <h2>4. Your data and your customers</h2>

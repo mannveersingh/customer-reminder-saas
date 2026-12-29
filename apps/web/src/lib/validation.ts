@@ -1,18 +1,23 @@
 import { z } from "zod";
 import { isValidDay, todayIST } from "./dates";
 import { parseRupees } from "./money";
+import { cleanMaps, cleanSocial, parsePlace, type SocialKey } from "./links";
 import { oneLine, PERSON_NAME } from "./text";
+import { THEME_IDS } from "./themes";
 
 // Our CSP blocks eval(). Without this, Zod probes for it and the browser logs a CSP violation.
 z.config({ jitless: true });
 
-// Same list as businesses_slug_check in supabase/migrations/0007_security_fixes.sql.
-// Change both together. The second line: payment apps and words used in payment scams.
+// Same list as slug_problem() in supabase/migrations/0010_staff_links.sql (a test compares them).
+// Rude words and brand names are checked only there.  The second line: payment apps and words used in payment scams.
 export const RESERVED_SLUGS = [
   "admin", "api", "app", "assets", "auth", "dashboard", "health", "help", "home", "login",
   "logout", "public", "settings", "shop", "signup", "static", "support", "www",
   "upi", "paytm", "phonepe", "gpay", "googlepay", "bhim", "npci", "kyc", "official", "verify",
   "refund", "customer-care", "helpline", "payment", "payments",
+  "pricing", "plans", "plan", "billing", "privacy", "terms", "faq", "about", "contact", "join",
+  "invite", "staff", "owner", "manager", "onboarding", "webhooks", "webhook", "sitemap", "robots",
+  "account", "security", "test", "demo", "blog", "team", "bill", "order", "orders",
 ];
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Sahi email daalo"));
@@ -64,7 +69,7 @@ export function formatPhone(phone: string): string {
 export const slugSchema = z
   .string()
   .min(3, "Link kam se kam 3 akshar ka ho")
-  .max(50, "Link 50 akshar tak ho")
+  .max(30, "Link 30 akshar tak ho")
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Sirf chhote English letters, number aur ek (-) likho")
   .refine((s) => !RESERVED_SLUGS.includes(s), "Ye link nahi le sakte. Koi aur likho.");
 
@@ -74,7 +79,7 @@ export function slugify(text: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 50)
+    .slice(0, 30)
     .replace(/-+$/, "");
 }
 
@@ -123,8 +128,44 @@ const time = z
   .regex(/^(([01]\d|2[0-3]):[0-5]\d(:\d\d)?)?$/, "Time sahi se chuno")
   .transform((v) => (v === "" ? null : v.slice(0, 5)));
 
+const oneLineText = (max: number) => optionalText(max, `${max} akshar tak likho`).transform((v) => v && oneLine(v));
+
+// Empty is fine; anything else must be a real link of that site.
+const social = (key: SocialKey, name: string) =>
+  z.string().transform((v, ctx) => {
+    if (v.trim() === "") return null;
+    const link = cleanSocial(key, v);
+    if (!link) ctx.addIssue({ code: "custom", message: `Sirf ${name} ka sahi link daalo` });
+    return link;
+  });
+
 export const shopProfileSchema = z
   .object({
+    name: z.string().trim().min(1, "Dukaan ka naam daalo").max(100, "Naam bahut lamba hai").transform(oneLine),
+    city: z.string().trim().min(1, "Sheher daalo").max(100, "Sheher ka naam bahut lamba hai"),
+    whatsapp_number: mobileSchema,
+    upi_id: upiSchema,
+    tagline: oneLineText(80),
+    about: optionalText(500, "500 akshar tak likho"),
+    owner_name: oneLineText(60),
+    theme: z.enum(THEME_IDS),
+    pincode: z.string().trim().transform((v) => v.replace(/\s/g, "") || null).pipe(z.string().regex(/^[1-9]\d{5}$/, "6 number ka PIN code daalo").nullable()),
+    instagram_url: social("instagram_url", "Instagram"),
+    facebook_url: social("facebook_url", "Facebook"),
+    youtube_url: social("youtube_url", "YouTube"),
+    x_url: social("x_url", "X"),
+    maps_url: z.string().transform((v, ctx) => {
+      if (v.trim() === "") return null;
+      const link = cleanMaps(v);
+      if (!link) ctx.addIssue({ code: "custom", message: "Google Maps ka link daalo (Maps mein dukaan kholo > Share > Copy link)" });
+      return link;
+    }),
+    place: z.string().transform((v, ctx) => {
+      if (v.trim() === "") return null;
+      const place = parsePlace(v);
+      if (!place) ctx.addIssue({ code: "custom", message: "Aise likho: 18.5074, 73.8077" });
+      return place;
+    }),
     category: optionalText(60, "60 akshar tak likho").transform((v) => v && oneLine(v)),
     address: optionalText(200, "200 akshar tak likho").transform((v) => v && oneLine(v)),
     opens_at: time,
@@ -198,11 +239,17 @@ function wholeNumber(min: number, max: number, message: string, empty: number | 
 export const productSchema = z.object({
   name: z.string().trim().min(1, "Product ka naam daalo").max(100, "Naam 100 akshar tak likho"),
   price_paise: amountSchema,
+  mrp_paise: optionalAmountSchema,
+  category: optionalText(40, "Category 40 akshar tak likho").transform((v) => v && oneLine(v)),
+  food_type: z.enum(["", "veg", "nonveg"]).transform((v) => v || null),
+  few_left: z.boolean(),
   unit: optionalText(20, "Unit 20 akshar tak likho"),
   reorder_days: wholeNumber(1, 365, "1 se 365 din daalo, ya khali chhodo", null),
   is_available: z.boolean(),
   sort_order: wholeNumber(0, 9999, "0 se 9999 tak number daalo", 0),
-});
+}).refine((p) => p.mrp_paise === null || p.mrp_paise > p.price_paise, { path: ["mrp_paise"], message: "Purana rate naye rate se zyada hona chahiye" });
+
+export const inviteSchema = z.object({ email: emailSchema, role: z.enum(["manager", "staff"]) });
 
 // Empty means "no date".
 const optionalDay = z.string().transform((value, ctx) => {

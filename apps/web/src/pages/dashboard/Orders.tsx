@@ -29,13 +29,13 @@ export function StatusBadge({ status }: { status: OrderStatus }) {
 }
 
 export default function Orders() {
-  const { business } = useCurrentBusiness();
+  const { business, isOwner, manages } = useCurrentBusiness();
   const [params, setParams] = useSearchParams();
   const status = (FILTERS.find((f) => f.id === params.get("status"))?.id ?? "all") as OrderStatus | "all";
   const [limit, setLimit] = useState(PAGE);
   const list = useLoad(`orders:${business.id}:${status}:${limit}`, () => listOrders(business.id, status, limit));
 
-  const claims = useLoad(`claims:${business.id}`, () => listClaimedPayments(business.id));
+  const claims = useLoad(`claims:${business.id}`, () => (manages ? listClaimedPayments(business.id) : Promise.resolve([])));
 
   const monthLimit = ORDER_LIMITS[effectivePlan(business)];
   const today = todayIST();
@@ -51,9 +51,14 @@ export default function Orders() {
         month.data >= monthLimit ? (
           <Alert tone="warning">
             Is mahine ke {monthLimit} online orders poore ho gaye. 1 tareekh tak naye order nahi aayenge.{" "}
-            <Link to="/dashboard/plans" className="font-semibold underline">
-              Plan upgrade karo
-            </Link>, order aate rahenge.
+            {isOwner && (
+              <>
+                <Link to="/dashboard/plans" className="font-semibold underline">
+                  Plan upgrade karo
+                </Link>
+                , order aate rahenge.
+              </>
+            )}
           </Alert>
         ) : (
           <p className="mb-3 text-sm text-gray-600">

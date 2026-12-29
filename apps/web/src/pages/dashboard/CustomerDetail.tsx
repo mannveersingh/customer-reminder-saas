@@ -10,6 +10,7 @@ import { dayOf, dueLabel, formatDay, formatTime, todayIST } from "../../lib/date
 import { applyDueChange, openDues } from "../../lib/dues";
 import { customerJobs, type Job } from "../../lib/jobs";
 import { formatPaise } from "../../lib/money";
+import type { OrderItem } from "../../lib/orders";
 import { supabase } from "../../lib/supabase";
 import { must, useLoad } from "../../lib/useLoad";
 import { formatPhone } from "../../lib/validation";
@@ -28,8 +29,14 @@ function placeDay(day: string, savedAt: string) {
   return { sortAt: Date.parse(`${day}T12:00:00+05:30`), when: formatDay(day) };
 }
 
+// "Atta x 2, Dal x 1 aur 3 aur"
+function itemsLine(items: OrderItem[]) {
+  const more = items.length - 4;
+  return items.slice(0, 4).map((i) => `${i.name} x ${i.qty}`).join(", ") + (more > 0 ? ` aur ${more} aur` : "");
+}
+
 async function loadCustomerPage(businessId: string, id: string, service: boolean) {
-  const [customer, summary, dues, orders, jobs, payments, sent, assets, jobCards] = await Promise.all([
+  const [customer, summary, dues, orders, jobs, payments, sent, assets, jobCards, visit] = await Promise.all([
     getCustomer(businessId, id),
     supabase
       .from("customer_summary")
@@ -41,7 +48,7 @@ async function loadCustomerPage(businessId: string, id: string, service: boolean
     openDues(businessId, { customerId: id }),
     supabase
       .from("orders")
-      .select("id, created_at, total_paise, status")
+      .select("id, created_at, total_paise, status, items")
       .eq("business_id", businessId)
       .eq("customer_id", id)
       .order("created_at", { ascending: false })
@@ -75,17 +82,19 @@ async function loadCustomerPage(businessId: string, id: string, service: boolean
       .then(must),
     service ? customerAssets(businessId, id) : Promise.resolve([] as Asset[]),
     service ? customerJobs(businessId, id) : Promise.resolve([] as Job[]),
+    supabase.rpc("customer_last_visit", { p_customer_id: id }).then(must),
   ]);
   if (!customer) return null;
 
+  const orderRows = orders as { id: string; created_at: string; total_paise: number; status: string; items: OrderItem[] }[];
   const events: Event[] = [
     { key: "added", sortAt: Date.parse(customer.created_at), when: formatTime(customer.created_at), title: "Customer added" },
-    ...(orders as { id: string; created_at: string; total_paise: number; status: string }[]).map((o) => ({
+    ...orderRows.map((o) => ({
       key: `o${o.id}`,
       sortAt: Date.parse(o.created_at),
       when: formatTime(o.created_at),
       title: `Order ${formatPaise(o.total_paise)}`,
-      detail: ORDER_STATUS[o.status],
+      detail: `${ORDER_STATUS[o.status]} · ${itemsLine(o.items)}`,
       to: `/dashboard/orders/${o.id}`,
     })),
     ...(jobs as { id: string; created_at: string; scheduled_on: string | null; title: string; amount_paise: number; status: string }[]).map(
@@ -111,7 +120,7 @@ async function loadCustomerPage(businessId: string, id: string, service: boolean
   ];
   events.sort((a, b) => b.sortAt - a.sortAt);
 
-  return { customer, summary: summary as CustomerSummary | null, dues, history: events.slice(0, 50), assets, jobs: jobCards };
+  return { customer, summary: summary as CustomerSummary | null, dues, history: events.slice(0, 50), assets, jobs: jobCards, lastOrder: orderRows.find((o) => o.status !== "cancelled")?.created_at, lastVisit: visit as string | null };
 }
 
 export default function CustomerDetail() {
@@ -135,7 +144,8 @@ export default function CustomerDetail() {
     );
   }
 
-  const { customer, summary, dues, history, assets, jobs } = page.data;
+  const { customer, summary, dues, history, assets, jobs, lastOrder, lastVisit } = page.data;
+  const nextDue = dues[0]; // soonest first
   const balance = summary?.balance_paise ?? 0;
   // Each machine's next service is its open service reminder (dues are soonest first).
   const nextService = (assetId: string) => dues.find((d) => d.kind === "service" && d.asset?.id === assetId)?.due_date;
@@ -147,11 +157,15 @@ export default function CustomerDetail() {
         ‹ Customers
       </Link>
       <h1 className="text-2xl font-bold break-words">{customer.name}</h1>
-      <p className="mt-1 mb-2 text-lg">
-        <a href={`tel:+91${customer.phone}`} className="text-gray-800 underline">
-          {formatPhone(customer.phone)}
+      <p className="mt-1 text-lg text-gray-800">{formatPhone(customer.phone)}</p>
+      <div className="my-3 grid grid-cols-2 gap-3">
+        <a href={`https://wa.me/91${customer.phone}`} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "", "sm")}>
+          WhatsApp karo
         </a>
-      </p>
+        <a href={`tel:+91${customer.phone}`} className={buttonClass("secondary", "", "sm")}>
+          Call karo
+        </a>
+      </div>
       {customer.opt_out_reminders && (
         <div className="mb-2">
           <Badge>Opted out</Badge>
@@ -169,6 +183,11 @@ export default function CustomerDetail() {
           value={formatPaise(Math.abs(balance))}
           alert={balance > 0}
         />
+        {lastOrder && <Stat label="Aakhri order" value={formatDay(dayOf(lastOrder), today)} />}
+        {lastVisit && <Stat label="Aapka page dekha" value={formatDay(dayOf(lastVisit), today)} />}
+        {nextDue && nextDue.kind !== "service" && (
+          <Stat label={`Agla reminder: ${nextDue.title}`} value={dueLabel(nextDue.due_date, today)} alert={nextDue.due_date < today} />
+        )}
         {service && firstService && (
           <Stat label="Next service" value={dueLabel(firstService, today)} alert={firstService < today} />
         )}
@@ -176,7 +195,7 @@ export default function CustomerDetail() {
       <p className="mb-5 text-sm text-gray-600">Udhaar = deliver hue orders + poore hue jobs − mila hua payment.</p>
 
       <div className="mb-3 grid grid-cols-2 gap-3">
-        <Link to={`/dashboard/dues/new?customer=${customer.id}`} className={buttonClass("primary", "", "sm")}>
+        <Link to={`/dashboard/dues/new?customer=${customer.id}`} className={buttonClass("secondary", "", "sm")}>
           + Reminder jodo
         </Link>
         <Link to={`/dashboard/payments/new?customer=${customer.id}`} className={buttonClass("secondary", "", "sm")}>

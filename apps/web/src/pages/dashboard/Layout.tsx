@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { InstallBanner, UpdateBanner } from "../../components/AppBanners";
 import { Logo } from "../../components/Logo";
 import { LoadError, LogoutButton } from "../../components/Session";
@@ -7,7 +7,8 @@ import { useBusiness } from "../../lib/business";
 import { dayOf, formatDay } from "../../lib/dates";
 import { pageTitle } from "../../lib/meta";
 import { PLAN_NAMES, planExpired } from "../../lib/plans";
-import { BOTTOM_NAV_COUNT, sectionForPath, sectionsFor } from "../../lib/sections";
+import { BOTTOM_NAV_COUNT, pageRole, roleAllows, sectionForPath, sectionsFor } from "../../lib/sections";
+import { ROLE_LABELS } from "../../lib/staff";
 import { usePageHead } from "../../lib/usePageTitle";
 
 function tabClass(active: boolean) {
@@ -17,8 +18,9 @@ function tabClass(active: boolean) {
 }
 
 export default function DashboardLayout() {
-  const { status, business, reload } = useBusiness();
+  const { status, business, role, shops, openShop, reload } = useBusiness();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   usePageHead(pageTitle(sectionForPath(pathname.replace(/\/+$/, ""))?.label ?? "Dashboard"));
 
   if (status === "loading") return <Loading />;
@@ -29,7 +31,11 @@ export default function DashboardLayout() {
   // A section this business type doesn't use (e.g. Products for a service business): go to Today.
   if (current && !current.types.includes(business.type)) return <Navigate to="/dashboard" replace />;
 
-  const sections = sectionsFor(business.type);
+  // Not for this role, e.g. Settings for a manager. The database checks every request anyway.
+  if (!roleAllows(role, pageRole(pathname.replace(/\/+$/, "")))) return <Navigate to="/dashboard" replace />;
+
+  const usable = shops.filter((s) => s.active);
+  const sections = sectionsFor(business.type, role);
   const bottom = sections.slice(0, BOTTOM_NAV_COUNT);
   const moreActive = !current || !bottom.includes(current);
 
@@ -57,13 +63,31 @@ export default function DashboardLayout() {
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 print:hidden">
-          <p className="truncate text-lg font-semibold">{business.name}</p>
+          {usable.length > 1 ? (
+            <select
+              value={business.id}
+              onChange={(e) => {
+                navigate("/dashboard");
+                openShop(e.target.value);
+              }}
+              aria-label="Dukaan badlo"
+              className="h-12 min-w-0 flex-1 truncate rounded-xl border border-gray-300 bg-white px-2 text-lg font-semibold sm:max-w-sm"
+            >
+              {usable.map((s) => (
+                <option key={s.business_id} value={s.business_id}>
+                  {s.business_id === business.id ? business.name : s.name} ({ROLE_LABELS[s.role]})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p className="truncate text-lg font-semibold">{business.name}</p>
+          )}
           <LogoutButton />
         </header>
-        <main className="mx-auto max-w-2xl px-4 pt-6 pb-28 md:pb-10">
+        <main className={`mx-auto max-w-2xl px-4 pt-6 pb-28 md:pb-10 ${pathname.startsWith("/dashboard/settings/profile") ? "lg:max-w-6xl" : ""}`}>
           <UpdateBanner />
           {pathname.replace(/\/+$/, "") === "/dashboard" && <InstallBanner />}
-          {planExpired(business) && (
+          {role === "owner" && planExpired(business) && (
             <Alert tone="warning">
               <strong className="block">Plan expire ho gaya, Free limits lagu hain, data safe hai.</strong>
               <span className="block text-sm">
@@ -76,7 +100,8 @@ export default function DashboardLayout() {
               )}
             </Alert>
           )}
-          <Outlet />
+          {/* Another shop: start every page again. */}
+          <Outlet key={business.id} />
         </main>
       </div>
 

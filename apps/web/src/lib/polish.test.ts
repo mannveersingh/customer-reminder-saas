@@ -45,11 +45,21 @@ describe("install banner", () => {
 });
 
 describe("shop profile", () => {
-  const profile = { category: " Kirana ", address: "", opens_at: "09:00", closes_at: "21:00", weekly_off: "", list_in_search: true };
+  const empty = { tagline: "", about: "", owner_name: "", pincode: "", instagram_url: "", facebook_url: "", youtube_url: "", x_url: "", maps_url: "", place: "", upi_id: "" };
+  const profile = { ...empty, name: "Sharma Kirana", city: "Jaipur", whatsapp_number: "9000000001", theme: "blue", category: " Kirana ", address: "", opens_at: "09:00", closes_at: "21:00", weekly_off: "", list_in_search: true };
   it("accepts good details and needs both times", () => {
     expect(shopProfileSchema.parse(profile)).toMatchObject({ category: "Kirana", address: null, weekly_off: null });
     expect(shopProfileSchema.safeParse({ ...profile, closes_at: "" }).success).toBe(false);
     expect(shopProfileSchema.safeParse({ ...profile, closes_at: "09:00" }).success).toBe(false);
+  });
+  it("takes only real links, colours, PIN codes and map pins", () => {
+    const ok = (change: object) => shopProfileSchema.safeParse({ ...profile, ...change }).success;
+    expect(ok({ instagram_url: "@sharma", pincode: "302 001", place: "26.9, 75.8", maps_url: "https://maps.app.goo.gl/x1" })).toBe(true);
+    expect(ok({ instagram_url: "javascript:alert(1)" })).toBe(false);
+    expect(ok({ maps_url: "https://evil.example/maps" })).toBe(false);
+    expect(ok({ theme: "black" })).toBe(false);
+    expect(ok({ pincode: "012345" })).toBe(false);
+    expect(ok({ place: "Jaipur" })).toBe(false);
   });
   it("cuts the middle out of a photo", () => {
     expect(cropBox(1000, 500, 1)).toEqual({ x: 250, y: 0, w: 500, h: 500 });

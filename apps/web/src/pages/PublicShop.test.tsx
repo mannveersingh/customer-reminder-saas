@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary, PageCrash } from "../components/ErrorBoundary";
 import { isLoadError, mayAutoReload, reloadPage } from "../lib/reload";
 import { loadPlacedOrder, ORDER_MESSAGES, placeOrder, savedOrder, type PlacedOrder, type ShopBusiness } from "../lib/shop";
-import { OrderPlaced, OrderPlacedSimple, ShopHeader } from "./PublicShop";
+import { findProducts, percentOff, ShopAbout, ShopHeader, ShopProducts } from "../components/ShopPage";
+import type { ShopProduct } from "../lib/shop";
+import { OrderPlaced, OrderPlacedSimple } from "./PublicShop";
 
-const business: ShopBusiness = { id: "b", name: "Sharma Kirana", slug: "sharma-kirana", type: "shop", whatsapp_number: "9000000001", upi_id: "sharma@okhdfcbank", is_open: true, city: null, category: null, address: null, logo_path: null, cover_path: null, opens_at: null, closes_at: null, weekly_off: null, list_in_search: true, online_payment: null };
+const business: ShopBusiness = { id: "b", name: "Sharma Kirana", slug: "sharma-kirana", type: "shop", whatsapp_number: "9000000001", upi_id: "sharma@okhdfcbank", is_open: true, city: null, category: null, address: null, logo_path: null, cover_path: null, opens_at: null, closes_at: null, weekly_off: null, list_in_search: true, online_payment: null, tagline: null, about: null, owner_name: null, owner_photo_path: null, theme: "green", instagram_url: null, facebook_url: null, youtube_url: null, x_url: null, maps_url: null, pincode: null, lat: null, lng: null };
 const placed: PlacedOrder = {
   order: { id: "3f9a2c1b-0000-4000-8000-000000000001", code: "3F9A2C", total_paise: 56400, items: [{ name: "Atta <5 kg>", unit: "bag", qty: 2, line_paise: 56400 }], created_at: "2026-12-29T08:00:00Z" },
   upi_url: "upi://pay?pa=sharma@okhdfcbank&pn=Sharma%20Kirana&am=564.00&cu=INR&tn=Order%203F9A2C",
@@ -75,11 +77,32 @@ describe("success screen", () => {
 
 describe("shop profile", () => {
   it("shows what the shop filled in, and nothing for what it didn't", () => {
-    const full = renderToStaticMarkup(<ShopHeader business={{ ...business, category: "Kirana store", city: "Jaipur", address: "12 Main Bazaar", opens_at: "09:00", closes_at: "21:00", weekly_off: 0, cover_path: "b/c.jpg" }} />);
-    for (const part of ["Kirana store · Jaipur", "9 am – 9 pm · Sunday band", "12 Main Bazaar", 'alt="Sharma Kirana ki photo"', "wa.me/919000000001"]) expect(full).toContain(part);
+    const full = renderToStaticMarkup(<ShopHeader business={{ ...business, category: "Kirana store", city: "Jaipur", address: "12 Main Bazaar", tagline: "Sabse taaza", owner_name: "Ramesh", opens_at: "09:00", closes_at: "21:00", weekly_off: 0, cover_path: "b/c.jpg" }} />);
+    for (const part of ["Kirana store · Jaipur", "9 am – 9 pm · Sunday band", "Sabse taaza", "Owner: Ramesh ji", "Dukaan tak ka rasta", "12%20Main%20Bazaar", 'alt="Sharma Kirana ki photo"', "wa.me/919000000001"]) expect(full).toContain(part);
     const bare = renderToStaticMarkup(<ShopHeader business={{ ...business, whatsapp_number: null }} />);
     expect(bare).toContain("Sharma Kirana");
-    expect(bare).not.toMatch(/undefined|null|Time:|wa\.me/);
+    expect(bare).not.toMatch(/undefined|null|Time:|wa\.me|Owner|rasta/);
+    expect(renderToStaticMarkup(<ShopHeader business={{ ...business, owner_name: "Ramesh ji" }} />)).not.toContain("ji ji");
+  });
+
+  it("shows only real social links, and the way to the shop", () => {
+    const html = renderToStaticMarkup(
+      <ShopAbout business={{ ...business, about: "1985 se", city: "Pune", pincode: "411038", lat: 18.5, lng: 73.8, instagram_url: "https://instagram.com/sharma", x_url: "javascript:alert(1)", facebook_url: "https://facebook.com.evil.com/x" }} />,
+    );
+    for (const part of ["1985 se", "Pune - 411038", "destination=18.5%2C73.8", 'href="https://instagram.com/sharma"', 'aria-label="Sharma Kirana ka Instagram"']) expect(html).toContain(part);
+    expect(html).not.toMatch(/javascript:|evil/);
+    expect(renderToStaticMarkup(<ShopAbout business={business} />)).toBe("");
+  });
+
+  it("products: crossed-out price, veg mark, few left, categories and search", () => {
+    const p = (n: number, more: Partial<ShopProduct> = {}): ShopProduct => ({ id: String(n), name: `Item ${n}`, price_paise: 8000, mrp_paise: null, unit: null, image_path: null, category: null, food_type: null, few_left: false, ...more });
+    const list = [p(1, { name: "Paneer Tikka", mrp_paise: 10000, category: "Snacks", food_type: "veg", few_left: true }), p(2, { category: "Dairy" }), ...[3, 4, 5, 6, 7, 8, 9].map((n) => p(n))];
+    const html = renderToStaticMarkup(<ShopProducts products={list} cart={{ "2": 3 }} onQty={() => {}} />);
+    for (const part of ["20% kam", "₹100</s>", 'aria-label="Veg"', "Thoda hi bacha hai", "Snacks", "Dairy", "Saaman dhundho"]) expect(html).toContain(part);
+    expect(renderToStaticMarkup(<ShopProducts products={list.slice(1, 3)} cart={{}} onQty={() => {}} />)).not.toMatch(/dhundho|<s |% kam|Sab</);
+    expect(findProducts(list, "tik pan", null).map((x) => x.id)).toEqual(["1"]);
+    expect(findProducts(list, "", "Dairy").map((x) => x.id)).toEqual(["2"]);
+    expect(percentOff({ price_paise: 100, mrp_paise: 90 })).toBe(0);
   });
 });
 

@@ -27,6 +27,12 @@ export async function adminBusinesses(search: string) {
   return must(result) as AdminBusiness[];
 }
 
+// One more link change for a shop that already changed it this month. Written in the shop's log.
+export async function allowLinkChange(businessId: string) {
+  const { error } = await supabase.rpc("admin_allow_link_change", { p_business_id: businessId });
+  return error;
+}
+
 export type PendingPlanPayment = {
   id: string;
   plan: PaidPlan;

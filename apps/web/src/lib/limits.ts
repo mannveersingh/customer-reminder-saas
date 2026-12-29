@@ -9,6 +9,9 @@ export const CUSTOMER_LIMITS: Record<Plan, number | null> = { free: 50, lite: 50
 export const PRODUCT_LIMITS: Record<Plan, number | null> = { free: 20, lite: 200, pro: null };
 export const ORDER_LIMITS: Record<Plan, number | null> = { free: 30, lite: null, pro: null };
 
+// Logins besides the owner's. Same numbers as private.staff_limit() in 0010_staff_links.sql.
+export const STAFF_LIMITS: Record<Plan, number> = { free: 0, lite: 2, pro: 5 };
+
 export const PLAN_NAMES: Record<Plan, string> = { free: "Free", lite: "Lite", pro: "Pro" };
 
 export const PLAN_LIMITS = (["free", "lite", "pro"] as Plan[]).map((plan) => ({
@@ -35,9 +38,10 @@ export const PLAN_FEATURES: Record<Plan, string[]> = {
     count(CUSTOMER_LIMITS.lite, "customers"),
     count(PRODUCT_LIMITS.lite, "products"),
     count(ORDER_LIMITS.lite, "orders"),
+    `${STAFF_LIMITS.lite} staff ke login`,
     "Udhaar reports",
     "CSV export",
     "Free plan ka sab kuch",
   ],
-  pro: ["Unlimited customers aur products", "AMC tracking", "Priority support", "Lite plan ka sab kuch"],
+  pro: ["Unlimited customers aur products", `${STAFF_LIMITS.pro} staff ke login`, "AMC tracking", "Priority support", "Lite plan ka sab kuch"],
 };

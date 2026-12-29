@@ -1,21 +1,21 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { CopyLink } from "../components/BusinessFields";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import QrCode from "../components/QrCode";
+import { MAX_QTY, savedPhotos, ShopAbout, ShopHeader, ShopLogo, ShopProducts, Stepper } from "../components/ShopPage";
 import { SiteFooter, SiteHeader } from "../components/Site";
 import { useCaptcha } from "../components/Turnstile";
-import { Alert, Badge, Button, buttonClass, Card, EmptyState, Loading, PageError, TextArea, TextField } from "../components/ui";
+import { Alert, Button, buttonClass, Card, Loading, PageError, TextArea, TextField } from "../components/ui";
 import { APP_NAME, SUPPORT_EMAIL } from "../config";
-import { hoursText, inHours } from "../lib/hours";
 import { formatPaise } from "../lib/money";
 import { checkOnline, payOnline } from "../lib/payOnline";
-import { photoUrl } from "../lib/products";
 import {
   forgetRequest,
   loadPaymentState,
   loadPlacedOrder,
   loadShop,
+  moveSaved,
   ORDER_MESSAGES,
   placeOrder,
   requestIdFor,
@@ -36,11 +36,10 @@ import {
   type ShopProduct,
 } from "../lib/shop";
 import { shopDescription, shopTitle } from "../lib/shopHead";
+import { countVisit, visitorFor } from "../lib/visits";
 import { useLoad } from "../lib/useLoad";
 import { usePageHead } from "../lib/usePageTitle";
 import { fieldErrors, orderCustomerSchema, orderUtrSchema, type FieldErrors } from "../lib/validation";
-
-const MAX_QTY = 99;
 
 // /s/:slug, open to everyone. Customers browse, fill a cart and order.
 export default function PublicShop() {
@@ -68,18 +67,27 @@ export default function PublicShop() {
       </Frame>
     );
   }
+  // An older link of this shop (0010_staff_links.sql). Usually src/edge/worker.ts has already
+  // sent the visitor on.
+  if (shop.data.business.slug !== slug) return <Moved from={slug} to={shop.data.business.slug} />;
   return <Shop key={slug} business={shop.data.business} products={shop.data.products} reload={shop.reload} />;
 }
 
-// The page around a shop. "full": the shop's profile on top and the site's footer below.
+function Moved({ from, to }: { from: string; to: string }) {
+  const { search } = useLocation();
+  useState(() => moveSaved(from, to)); // before the page of the new link reads the cart
+  return <Navigate to={`/s/${to}${search}`} replace />;
+}
+
+// The page around a shop, in the shop's own colour. "full": the shop's profile on top and the site's footer below.
 // "focus": while ordering and paying, only the shop's name, so nothing leads away.
 function Frame({ business, focus = false, children }: { business?: ShopBusiness; focus?: boolean; children: ReactNode }) {
   if (business && focus) {
     return (
-      <>
+      <div data-theme={business.theme}>
         <header className="border-b border-gray-200">
           <div className="mx-auto flex min-h-16 max-w-2xl items-center gap-3 px-4 py-2">
-            <ShopLogo business={business} className="size-11 text-xl" />
+            <ShopLogo name={business.name} photo={savedPhotos(business).logo} className="size-11 text-xl" />
             <h1 className="min-w-0 text-xl font-bold break-words">{business.name}</h1>
           </div>
         </header>
@@ -89,14 +97,17 @@ function Frame({ business, focus = false, children }: { business?: ShopBusiness;
             Powered by {APP_NAME} · {SUPPORT_EMAIL}
           </p>
         </main>
-      </>
+      </div>
     );
   }
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div data-theme={business?.theme} className="flex min-h-dvh flex-col">
       {!business && <SiteHeader />}
       {business && <ShopHeader business={business} />}
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-5 pb-28">{children}</main>
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-5 pb-28">
+        {children}
+        {business && <ShopAbout business={business} />}
+      </main>
       {business && (
         <p className="border-t border-gray-200 bg-gray-50 px-4 pt-6 text-center text-base text-gray-700">
           Ye page {APP_NAME} par bana hai.{" "}
@@ -109,59 +120,6 @@ function Frame({ business, focus = false, children }: { business?: ShopBusiness;
     </div>
   );
 }
-
-function ShopLogo({ business, className }: { business: ShopBusiness; className: string }) {
-  const box = `shrink-0 rounded-full border-2 border-white shadow-sm ${className}`;
-  return business.logo_path ? (
-    <img src={photoUrl(business.logo_path)} alt={`${business.name} ka logo`} width={160} height={160} className={`${box} bg-white object-cover`} />
-  ) : (
-    <span aria-hidden="true" className={`${box} flex items-center justify-center bg-accent font-bold text-white`}>
-      {business.name.charAt(0).toUpperCase()}
-    </span>
-  );
-}
-
-// The shop's profile: photo, name, what it does, where, when, and how to reach it.
-export function ShopHeader({ business }: { business: ShopBusiness }) {
-  const place = [business.category, business.city].filter(Boolean).join(" · ");
-  const hours = hoursText(business);
-  const openNow = inHours(business);
-  const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([business.name, business.address, business.city].filter(Boolean).join(", "))}`;
-  return (
-    <header className="mx-auto w-full max-w-2xl">
-      {business.cover_path ? (
-        <img src={photoUrl(business.cover_path, "full")} alt={`${business.name} ki photo`} width={1200} height={630} fetchPriority="high" className="aspect-[1200/630] max-h-64 w-full bg-gray-100 object-cover sm:rounded-b-2xl" />
-      ) : (
-        <div aria-hidden="true" className="h-20 bg-accent sm:rounded-b-2xl" />
-      )}
-      <div className="px-4">
-        <div className="-mt-8 flex items-end justify-between gap-3">
-          <ShopLogo business={business} className="size-20 text-4xl" />
-          {!business.is_open ? <Badge tone="red">Band hai</Badge> : openNow ? <Badge tone="green">Khula hai</Badge> : <Badge tone="amber">Abhi band ka time hai</Badge>}
-        </div>
-        <h1 className="mt-3 text-2xl font-bold break-words">{business.name}</h1>
-        {place && <p className="text-base text-gray-700">{place}</p>}
-        {hours && <p className="mt-1 text-base text-gray-700">Time: {hours}</p>}
-        {business.address && (
-          <p className="text-base break-words text-gray-700">
-            {business.address}{" "}
-            <a href={map} target="_blank" rel="noopener noreferrer" className="inline-block py-2 font-medium text-accent underline">
-              Map par dekho
-            </a>
-          </p>
-        )}
-        {business.whatsapp_number && (
-          <a href={whatsappHello(business)} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "mt-3")}>
-            WhatsApp par baat karo
-          </a>
-        )}
-      </div>
-    </header>
-  );
-}
-
-const whatsappHello = (b: ShopBusiness) =>
-  `https://wa.me/91${b.whatsapp_number}?text=${encodeURIComponent(`Namaste ${b.name}, maine aapka page dekha. Mujhe jaankari chahiye.`)}`;
 
 type ShopProps = { business: ShopBusiness; products: ShopProduct[]; reload: () => void };
 
@@ -185,7 +143,14 @@ function Shop({ business, products, reload }: ShopProps) {
 
   useEffect(() => saveCart(slug, cart), [slug, cart]);
 
+  // A moment later, so it never competes with the page itself.
+  useEffect(() => {
+    const timer = setTimeout(() => countVisit(business.id), 1500);
+    return () => clearTimeout(timer);
+  }, [business.id]);
+
   function setQty(id: string, qty: number) {
+    if (qty > (cart[id] ?? 0)) countVisit(business.id, id);
     setCart((c) => {
       const next = { ...c };
       if (qty <= 0) delete next[id];
@@ -286,36 +251,12 @@ function Shop({ business, products, reload }: ShopProps) {
   return (
     <Frame business={business}>
       {notice && <Alert tone="warning">{notice}</Alert>}
-      {products.length === 0 ? (
-        <EmptyState title="Abhi yahan kuch nahi hai." hint="Dukaan jald saaman jodegi. Thodi der baad dekho." />
-      ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {products.map((p) => (
-            <li key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-gray-200">
-              {p.image_path ? (
-                <img src={photoUrl(p.image_path)} alt={p.name} width={480} height={480} loading="lazy" decoding="async" className="aspect-square w-full bg-gray-100 object-cover" />
-              ) : (
-                <div aria-hidden="true" className="flex aspect-square items-center justify-center bg-gray-100 text-4xl font-bold text-gray-400">
-                  {p.name.charAt(0).toUpperCase()}
-                </div>
-              )}
-              <div className="flex flex-1 flex-col p-3">
-                <p className="text-base leading-snug font-semibold break-words">{p.name}</p>
-                {p.unit && <p className="text-sm text-gray-600">{p.unit}</p>}
-                <p className="mt-1 text-lg font-bold">{formatPaise(p.price_paise)}</p>
-                <div className="mt-auto pt-2">
-                  <Stepper name={p.name} qty={cart[p.id] ?? 0} onChange={(q) => setQty(p.id, q)} />
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ShopProducts products={products} cart={cart} onQty={setQty} onOpen={(id) => countVisit(business.id, id)} />
 
       {lines.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-2xl items-center gap-3">
-            <p className="min-w-0 flex-1 text-base">
+            <p key={count} className="bump min-w-0 flex-1 text-base">
               <span className="block font-semibold">{count === 1 ? "1 item" : `${count} items`}</span>
               <span className="block text-lg font-bold">{formatPaise(total)}</span>
             </p>
@@ -326,30 +267,6 @@ function Shop({ business, products, reload }: ShopProps) {
         </div>
       )}
     </Frame>
-  );
-}
-
-function Stepper({ name, qty, onChange }: { name: string; qty: number; onChange: (qty: number) => void }) {
-  if (qty === 0) {
-    return (
-      <Button size="sm" onClick={() => onChange(1)} aria-label={`Add ${name}`}>
-        Jodo
-      </Button>
-    );
-  }
-  const step = "h-12 w-12 shrink-0 rounded-xl border border-gray-300 text-2xl font-bold disabled:opacity-40";
-  return (
-    <div className="flex items-center justify-between gap-1">
-      <button type="button" className={step} onClick={() => onChange(qty - 1)} aria-label={`One less ${name}`}>
-        −
-      </button>
-      <span className="text-lg font-bold" aria-live="polite">
-        {qty}
-      </span>
-      <button type="button" className={step} onClick={() => onChange(qty + 1)} disabled={qty >= MAX_QTY} aria-label={`One more ${name}`}>
-        +
-      </button>
-    </div>
   );
 }
 
@@ -402,6 +319,7 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
       items,
       customer: parsed.data,
       turnstile_token: token,
+      visitor: visitorFor(business.id) ?? undefined,
     });
     setBusy(false);
     if (result.ok) return onPlaced(result.placed);

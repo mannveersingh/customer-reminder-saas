@@ -7,6 +7,10 @@ export type Product = {
   id: string;
   name: string;
   price_paise: number;
+  mrp_paise: number | null; // the crossed-out price
+  category: string | null;
+  food_type: "veg" | "nonveg" | null;
+  few_left: boolean;
   unit: string | null;
   image_path: string | null;
   reorder_days: number | null;
@@ -14,7 +18,7 @@ export type Product = {
   sort_order: number;
 };
 
-export const PRODUCT_COLUMNS = "id, name, price_paise, unit, image_path, reorder_days, is_available, sort_order";
+export const PRODUCT_COLUMNS = "id, name, price_paise, mrp_paise, category, food_type, few_left, unit, image_path, reorder_days, is_available, sort_order";
 
 // Same numbers as enforce_plan_limit() in 0001_init.sql. Change both together.
 export { PRODUCT_LIMITS } from "./limits";

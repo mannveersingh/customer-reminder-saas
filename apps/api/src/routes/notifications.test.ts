@@ -159,7 +159,7 @@ describe("emails for a new order", () => {
     for (const email of [undefined, ""]) {
       const { emails, named } = fake({ order: { customer_email: null } });
       expect((await placeOrder(email)).res.status).toBe(201);
-      expect(named("create_public_order")[0].args).not.toHaveProperty("p_email");
+      expect(named("create_public_order")[0].args.p_email).toBeNull();
       expect(emails.map((e) => e.to[0].email_address.address)).toEqual(["owner@example.com"]);
       vi.mocked(globalThis.fetch).mockRestore();
     }

@@ -35,14 +35,14 @@ describe("slugs", () => {
     expect(slugify("Sharma Kirana Store!")).toBe("sharma-kirana-store");
     expect(slugify("  A1 -- Dairy & Sweets ")).toBe("a1-dairy-sweets");
     expect(slugify("शर्मा किराना")).toBe(""); // non-English names need a typed link
-    expect(slugify("x".repeat(60) + " shop")).toHaveLength(50);
+    expect(slugify("x".repeat(60) + " shop")).toHaveLength(30);
   });
 
-  it.each(["sharma-kirana", "abc", "shop-24x7", "a".repeat(50)])("accepts %s", (slug) => {
+  it.each(["sharma-kirana", "abc", "shop-24x7", "a".repeat(30)])("accepts %s", (slug) => {
     expect(slugSchema.safeParse(slug).success).toBe(true);
   });
 
-  it.each(["ab", "Sharma", "sharma--kirana", "-sharma", "sharma-", "sharma kirana", "a".repeat(51), "admin", "login", "paytm", "customer-care"])(
+  it.each(["ab", "Sharma", "sharma--kirana", "-sharma", "sharma-", "sharma kirana", "a".repeat(31), "pricing", "admin", "login", "paytm", "customer-care"])(
     "rejects %s",
     (slug) => {
       expect(slugSchema.safeParse(slug).success).toBe(false);
@@ -56,9 +56,9 @@ describe("slugs", () => {
       .filter((f) => f.endsWith(".sql"))
       .sort()
       .map((f) => readFileSync(new URL(f, dir), "utf8"))
-      .filter((text) => /slug not in \(/.test(text))
+      .filter((text) => /p_slug = any \(array\[/.test(text))
       .at(-1)!;
-    const list = sql.match(/slug not in \(([^)]*)\)/)?.[1] ?? "";
+    const list = sql.match(/p_slug = any \(array\[([^\]]*)\]/)?.[1] ?? "";
     const dbWords = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
     expect(dbWords.length).toBeGreaterThan(0);
     expect([...RESERVED_SLUGS].sort()).toEqual(dbWords.sort());

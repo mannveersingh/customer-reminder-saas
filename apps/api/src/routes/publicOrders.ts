@@ -37,9 +37,12 @@ const orderSchema = z.object({
     email: z.string().trim().toLowerCase().pipe(z.union([z.literal(""), z.email().max(254)])).default(""),
   }),
   turnstile_token: z.string().min(1).max(2048),
+  // The shop page's random visitor number (publicVisits.ts). Anything odd is ignored: it must
+  // never stop an order.
+  visitor: z.uuid().optional().catch(undefined),
 });
 
-// Short codes raised by create_public_order() (newest version: 0007_security_fixes.sql).
+// Short codes raised by create_public_order() (0007_security_fixes.sql, called by the version in 0010).
 const DB_ERRORS: Record<string, { status: 400 | 404 | 409 | 429; error: string }> = {
   shop_not_found: { status: 404, error: "Ye dukaan nahi mili." },
   shop_closed: { status: 409, error: "Dukaan abhi band hai. Thodi der baad try karo." },
@@ -119,7 +122,7 @@ publicOrders.post(
       p_name: input.customer.name,
       p_phone: input.customer.phone,
       p_address: input.customer.address,
-      ...(input.customer.email && { p_email: input.customer.email }),
+      p_email: input.customer.email || null, // this version also accepts the shop's old link (0010)
     });
 
     if (error) {
@@ -133,6 +136,10 @@ publicOrders.post(
 
     log("order_created", { order: data.code, lines: data.items.length });
     inBackground(c, notify(c.env, data.order_id, () => ["order_placed_owner", "order_placed_customer"]));
+    if (input.visitor) {
+      const linked = callFunction(c.env, "link_visitor", { p_order_id: data.order_id, p_visitor: input.visitor });
+      inBackground(c, linked.then(({ error }) => { if (error) log("visit_failed", { reason: `db_${error.code ?? "unknown"}` }); }));
+    }
     return c.json(
       {
         order: {

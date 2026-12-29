@@ -57,6 +57,7 @@ describe("shop orders", () => {
     whatsapp_number: "9000000001",
     upi_id: null,
     is_open: true, city: null, category: null, address: null, logo_path: null, cover_path: null, opens_at: null, closes_at: null, weekly_off: null, list_in_search: true, online_payment: null,
+    tagline: null, about: null, owner_name: null, owner_photo_path: null, theme: "green", instagram_url: null, facebook_url: null, youtube_url: null, x_url: null, maps_url: null, pincode: null, lat: null, lng: null,
   };
 
   it("sends the same request id again for the same order (no duplicate orders)", () => {
@@ -72,7 +73,7 @@ describe("shop orders", () => {
   it("writes a WhatsApp order when the shop can't take online orders", () => {
     const link = whatsappFallback(
       business,
-      [{ product: { id: "p", name: "Atta", price_paise: 25000, unit: "bag", image_path: null }, qty: 2 }],
+      [{ product: { id: "p", name: "Atta", price_paise: 25000, unit: "bag", image_path: null, mrp_paise: null, category: null, food_type: null, few_left: false }, qty: 2 }],
       { name: "Ramesh", phone: "9876543210", address: "Lane 2" },
     )!;
     const text = new URL(link).searchParams.get("text");

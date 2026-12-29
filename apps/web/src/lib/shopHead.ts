@@ -1,6 +1,7 @@
 import { APP_NAME, SITE_URL } from "../config";
 import type { Head } from "./head";
 import { DAYS } from "./hours";
+import { directionsUrl, SOCIAL, SOCIAL_KEYS, type SocialKey } from "./links";
 import { formatPaise } from "./money";
 import { oneLine } from "./text";
 
@@ -21,7 +22,13 @@ export type ShopForHead = {
   weekly_off: number | null;
   list_in_search: boolean;
   products: { name: string; price_paise: number }[];
-};
+  tagline: string | null;
+  about: string | null;
+  pincode: string | null;
+  lat: number | null;
+  lng: number | null;
+  maps_url: string | null;
+} & Record<SocialKey, string | null>;
 
 const clean = (text: string | null) => (text ? oneLine(text) : "");
 const join = (parts: string[], by: string) => parts.filter(Boolean).join(by);
@@ -50,6 +57,9 @@ export function shopHead(s: ShopForHead, supabaseOrigin: string): Head {
   const prices = s.products.map((p) => p.price_paise);
   const low = Math.min(...prices);
   const high = Math.max(...prices);
+  const social = SOCIAL_KEYS.map((k) => s[k]).filter((link, i): link is string => Boolean(link) && SOCIAL[SOCIAL_KEYS[i]].pattern.test(link!));
+  const map = directionsUrl(s);
+  const about = clean(s.about) || clean(s.tagline);
   return {
     title,
     description,
@@ -62,19 +72,24 @@ export function shopHead(s: ShopForHead, supabaseOrigin: string): Head {
       "@context": "https://schema.org",
       "@type": s.type === "service" ? "LocalBusiness" : "Store",
       name: clean(s.name),
-      description,
+      description: about || description,
       url: `${SITE_URL}${path}`,
       ...(image && { image }),
       ...(s.logo_path && { logo: photo(supabaseOrigin, s.logo_path) }),
       ...(s.whatsapp_number && { telephone: `+91${s.whatsapp_number}` }),
-      ...((s.city || s.address) && {
+      // The shop's own pages elsewhere, so that Google knows they are the same shop.
+      ...(social.length > 0 && { sameAs: social }),
+      ...((s.city || s.address || s.pincode) && {
         address: {
           "@type": "PostalAddress",
           ...(s.address && { streetAddress: clean(s.address) }),
           ...(s.city && { addressLocality: clean(s.city) }),
+          ...(s.pincode && { postalCode: s.pincode }),
           addressCountry: "IN",
         },
       }),
+      ...(s.lat != null && s.lng != null && { geo: { "@type": "GeoCoordinates", latitude: s.lat, longitude: s.lng } }),
+      ...(map && { hasMap: map }),
       ...(s.opens_at &&
         s.closes_at && {
           openingHoursSpecification: {

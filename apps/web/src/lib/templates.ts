@@ -7,7 +7,7 @@ import { oneLine } from "./text";
 //                ko liya tha,]" never becomes " ko liya tha,".
 // Every message is made here, so no "{item}" or "undefined" can reach a customer.
 
-export type TemplateId = "reorder" | "service" | "amc" | "payment" | "order" | "paid";
+export type TemplateId = "reorder" | "service" | "amc" | "payment" | "order" | "paid" | "back";
 
 export const VARIABLES = {
   customer: "Customer ka naam",
@@ -65,6 +65,12 @@ export const TEMPLATES: Record<TemplateId, Info> = {
     hint: "Payment milne ke baad bhejo.",
     variables: ["customer", "shop", "order", "item", "amount", "link"],
     text: `${HELLO}\n\nAapka[ {amount} ka] payment mil gaya hai[ (order #{order})]. Bahut dhanyavaad!\n[Phir order karne ke liye: {link}]\nAapka din shubh ho 🙏`,
+  },
+  back: {
+    label: "Wapas bulao",
+    hint: "Jab customer kaafi din se nahi aaya ho.",
+    variables: ["customer", "shop", "last_date", "link"],
+    text: `${HELLO}\n\nAap kaafi din se nahi aaye, humne socha haal-chaal pooch lein.[ Pichli baar aap {last_date} ko aaye the.]\nKuch chahiye ho to isi message par reply kar dijiye.\n[Ya yahan se order karein: {link}]\n${BYE}`,
   },
 };
 

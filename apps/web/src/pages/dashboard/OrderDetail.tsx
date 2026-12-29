@@ -26,7 +26,7 @@ export default function OrderDetail() {
   const confirm = useConfirm();
   const toast = useToast();
   const { id = "" } = useParams();
-  const { business } = useCurrentBusiness();
+  const { business, isOwner, manages } = useCurrentBusiness();
   const page = useLoad(`order:${business.id}:${id}`, () => getOrder(business.id, id));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -74,8 +74,8 @@ export default function OrderDetail() {
       ? []
       : [
           ...(order.status !== "delivered" ? [{ label: "Order confirm ka message", text: orderNote("order", order, order.total_paise, business, today) }] : []),
-          ...(settled ? [{ label: "Payment ke liye thank you", text: orderNote("paid", order, paid || order.total_paise, business, today) }] : []),
-          ...(!settled && !waiting && !optedOut && due > 0 ? [{ label: "Payment ka reminder", text: orderNote("payment", order, due, business, today) }] : []),
+          ...(settled && manages ? [{ label: "Payment ke liye thank you", text: orderNote("paid", order, paid || order.total_paise, business, today) }] : []),
+          ...(manages && !settled && !waiting && !optedOut && due > 0 ? [{ label: "Payment ka reminder", text: orderNote("payment", order, due, business, today) }] : []),
         ];
 
   return (
@@ -93,7 +93,7 @@ export default function OrderDetail() {
 
       <Card title="Customer">
         <p className="text-lg font-semibold">
-          {order.customer_id ? (
+          {order.customer_id && manages ? (
             <Link to={`/dashboard/customers/${order.customer_id}`} className="underline">
               {order.customer_name}
             </Link>
@@ -117,9 +117,11 @@ export default function OrderDetail() {
               <ReminderButton key={m.label} phone={order.customer_phone} message={m.text} label={m.label} variant={i === 0 ? "primary" : "secondary"} />
             ))}
           </div>
-          <Link to="/dashboard/settings/messages" className="inline-block py-2 text-base font-medium text-accent underline">
-            Message badlo
-          </Link>
+          {isOwner && (
+            <Link to="/dashboard/settings/messages" className="inline-block py-2 text-base font-medium text-accent underline">
+              Message badlo
+            </Link>
+          )}
         </Card>
       )}
 
@@ -129,13 +131,14 @@ export default function OrderDetail() {
 
       <Card title="Status">
         <div className="grid grid-cols-2 gap-2">
-          {ORDER_STATUSES.map((s) => (
+          {/* The staff role can't cancel (guard_order_update in 0010_staff_links.sql). */}
+          {ORDER_STATUSES.filter((s) => manages || s.id !== "cancelled").map((s) => (
             <Button
               key={s.id}
               size="sm"
               variant={order.status === s.id ? "primary" : "secondary"}
               aria-pressed={order.status === s.id}
-              disabled={busy}
+              disabled={busy || (!manages && order.status === "cancelled")}
               onClick={() => setStatus(s.id)}
             >
               {s.label}
@@ -144,17 +147,20 @@ export default function OrderDetail() {
         </div>
       </Card>
 
-      <PaymentCard
+      {/* Payments are for the owner and managers only; the staff role can't read them. */}
+      {manages && <PaymentCard
         order={order}
         paid={paid}
         due={due}
         onSaved={() => page.reload()}
         onLocalStatus={(payment_status) => page.setData({ ...page.data!, order: { ...order, payment_status } })}
-      />
+      />}
 
-      <Link to={`/bill/${order.id}`} className={buttonClass("secondary")}>
-        Print bill
-      </Link>
+      {manages && (
+        <Link to={`/bill/${order.id}`} className={buttonClass("secondary")}>
+          Print bill
+        </Link>
+      )}
     </>
   );
 }

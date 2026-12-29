@@ -1,28 +1,32 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { AdminLink } from "../../components/AdminLink";
-import { CopyLink, PlanInfo, SLUG_TAKEN, SlugField, TypePicker, useSlugCheck } from "../../components/BusinessFields";
+import { CopyLink, PlanInfo, SLUG_TAKEN, SlugField, slugProblem, TypePicker, useSlugCheck } from "../../components/BusinessFields";
 import { useConfirm } from "../../components/Confirm";
 import { useToast } from "../../components/Toast";
 import { Alert, Button, Card, Heading, TextField } from "../../components/ui";
 import { hasShop, publicLink, updateBusiness, useBusiness, useCurrentBusiness, type Business } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
+import { addDays, dayOf, formatDay, todayIST } from "../../lib/dates";
 import { SECTIONS, sectionsFor } from "../../lib/sections";
 import { businessDetailsSchema, fieldErrors, slugSchema, type FieldErrors } from "../../lib/validation";
 
 type Props = { business: Business; onSaved: (business: Business) => void };
 
 const PAGES = [
-  ["/dashboard/settings/profile", "Dukaan ki profile", "Photo, pata, timing. Link share karne par photo dikhegi."],
+  ["/dashboard/settings/profile", "Dukaan ka page sajao", "Photo, rang, timing, pata, social links. Saath mein preview."],
   ["/dashboard/settings/share", "Link aur QR poster", "WhatsApp par link bhejo, counter ke liye poster banao."],
   ["/dashboard/settings/payment", "Payment connect karo", "Customer UPI ya card se turant pay kare."],
   ["/dashboard/settings/messages", "WhatsApp messages", "Reminder aur order ke message apne shabdon mein."],
+  ["/dashboard/settings/staff", "Staff", "Kaam wale logon ko login do. Paisa aur plan aapke paas rahega."],
+  ["/dashboard/settings/activity", "Kisne kya kiya", "Rate, order aur payment ke badlav ka hisaab."],
 ] as const;
 
 export function BackToSettings() {
+  const { isOwner } = useCurrentBusiness();
   return (
-    <Link to="/dashboard/settings" className="mb-3 inline-block py-3 text-base font-medium text-accent print:hidden">
-      ‹ Settings
+    <Link to={isOwner ? "/dashboard/settings" : "/dashboard"} className="mb-3 inline-block py-3 text-base font-medium text-accent print:hidden">
+      ‹ {isOwner ? "Settings" : "Today"}
     </Link>
   );
 }
@@ -194,7 +198,7 @@ function DetailsForm({ business, onSaved }: Props) {
   );
 }
 
-// The link can be changed once. The database enforces this (0002_slug_change_once.sql).
+// The link can be changed once in 30 days, and old links open the new one (0010_staff_links.sql).
 function LinkSection({ business, onSaved }: Props) {
   const [editing, setEditing] = useState(false);
   const [slug, setSlug] = useState(business.slug);
@@ -204,7 +208,8 @@ function LinkSection({ business, onSaved }: Props) {
   const confirm = useConfirm();
   const toast = useToast();
   const status = useSlugCheck(slug, business.slug);
-  const canChange = business.slug_changed_at === null;
+  const nextChange = business.slug_changed_at && addDays(dayOf(business.slug_changed_at), 30);
+  const canChange = !business.slug_changed_at || Date.parse(business.slug_changed_at) + 30 * 86_400_000 <= Date.now();
 
   function cancel() {
     setEditing(false);
@@ -218,15 +223,16 @@ function LinkSection({ business, onSaved }: Props) {
     setFormError("");
     const parsed = slugSchema.safeParse(slug);
     if (!parsed.success) return setError(parsed.error.issues[0].message);
-    if (slug === business.slug) return setError("This is already your link.");
-    if (status.state === "taken") return setError(SLUG_TAKEN);
+    if (slug === business.slug) return setError("Ye abhi aapka link hai.");
+    const problem = slugProblem(status);
+    if (problem) return setError(problem);
     setError("");
     const ok = await confirm({
-      title: "Change your link?",
+      title: "Link badal dein?",
       message: (
         <>
-          New link: <strong className="break-all">{publicLink(slug)}</strong>. Your old link will stop working. You can do this
-          only once.
+          Naya link: <strong className="break-all">{publicLink(slug)}</strong>. Purana link 90 din tak chalega, naya link sabko bhej do.
+          Iske baad 30 din tak link nahi badlega.
         </>
       ),
       confirmLabel: "Haan, link badlo",
@@ -240,14 +246,16 @@ function LinkSection({ business, onSaved }: Props) {
     if (error || !saved) return setFormError(error ? dbErrorMessage(error) : "Save nahi hua. Phir try karo.");
     onSaved(saved);
     setEditing(false);
-    toast("Link changed. Share the new link with your customers.");
+    toast("Link badal gaya. Naya link sabko bhej do.");
   }
 
   return (
     <Card title="Aapka link">
       <CopyLink url={publicLink(business.slug)} />
       {!canChange && (
-        <p className="text-base text-gray-700">Link ek baar badal chuka hai. Dobara badalne ke liye support se baat karo.</p>
+        <p className="text-base text-gray-700">
+          Link mahine mein ek hi baar badal sakte ho. Ab {formatDay(nextChange!, todayIST())} ke baad badal sakte ho. Purana link bhi abhi chalta hai.
+        </p>
       )}
       {canChange && !editing && (
         <Button variant="secondary" onClick={() => setEditing(true)}>Link badlo</Button>
@@ -255,7 +263,7 @@ function LinkSection({ business, onSaved }: Props) {
       {canChange && editing && (
         <form onSubmit={onSubmit} noValidate>
           <Alert tone="warning">
-            <strong>Link sirf ek baar badal sakte ho.</strong> Purana link turant band ho jayega. Jin customers ke paas purana link ya QR poster hai, unke liye page nahi khulega.
+            <strong>Purana link 90 din tak chalega, naya link sabko bhej do.</strong> Link mahine mein ek hi baar badal sakte ho.
           </Alert>
           {formError && <Alert tone="error">{formError}</Alert>}
           <SlugField value={slug} onChange={setSlug} status={status} error={error} />

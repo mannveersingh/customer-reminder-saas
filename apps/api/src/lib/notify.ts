@@ -22,7 +22,7 @@ export function inBackground(c: Context<AppEnv>, work: Promise<void>) {
 }
 
 // Sends the emails that `kinds` picks for this order. Call it only after the order or the
-// payment is saved. With `owner`, does nothing unless that user owns the shop.
+// payment is saved. With `owner`, does nothing unless that user owns or works in the shop.
 export async function notify(
   env: Bindings,
   orderId: string,
