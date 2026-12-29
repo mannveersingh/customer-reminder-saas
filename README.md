@@ -1,6 +1,8 @@
-# Customer Reminder SaaS
+# LinkifyKart
 
-> "Customer Reminder" is a placeholder. The brand name and domain are not final. The name is set in one place per app: `APP_NAME` in `apps/web/src/config.ts` and `apps/api/src/config.ts`.
+> Customer wapas, baar baar. https://linkifykart.com
+>
+> The brand name is set in one place per app: `APP_NAME` in `apps/web/src/config.ts` and `apps/api/src/config.ts`.
 
 A SaaS for local businesses in India, with two modes.
 

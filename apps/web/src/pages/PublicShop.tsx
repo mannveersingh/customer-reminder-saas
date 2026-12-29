@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { CopyLink } from "../components/BusinessFields";
 import { useCaptcha } from "../components/Turnstile";
 import { Alert, Badge, Button, buttonClass, Card, EmptyState, Loading, PageError, TextArea, TextField } from "../components/ui";
+import { APP_NAME } from "../config";
 import { formatPaise } from "../lib/money";
 import { photoUrl } from "../lib/products";
 import {
@@ -68,6 +69,7 @@ function Frame({ business, children }: { business?: ShopBusiness; children: Reac
         </header>
       )}
       {children}
+      <p className="mt-10 text-center text-sm text-gray-600">Powered by {APP_NAME}</p>
     </main>
   );
 }

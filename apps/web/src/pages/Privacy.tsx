@@ -94,7 +94,7 @@ export default function Privacy() {
       <ul>
         <li>Supabase: database, login and file storage.</li>
         <li>Cloudflare: website hosting, the order service and the security check.</li>
-        <li>Brevo: sending emails about orders and payments to the shop and, if they gave an email address, to the customer.</li>
+        <li>Zoho (ZeptoMail): sending emails about orders and payments to the shop and, if they gave an email address, to the customer.</li>
       </ul>
       <p>
         They may store or process data in data centres in or outside India, as the DPDP Act allows. When you send a reminder, the

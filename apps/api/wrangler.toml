@@ -6,4 +6,4 @@ compatibility_date = "2025-01-01"
 # Production: `npx wrangler secret put NAME` (see docs/SETUP.md). Local dev: apps/api/.dev.vars.
 #   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TURNSTILE_SECRET_KEY,
 #   ALLOWED_ORIGINS (comma-separated, e.g. the Pages URL). Without it the API allows no browser origin.
-#   BREVO_API_KEY, EMAIL_FROM (optional: without both, no order emails are sent)
+#   ZEPTOMAIL_API_KEY, EMAIL_FROM (optional: without both, no order emails are sent)

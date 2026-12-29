@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { buttonClass } from "../components/ui";
-import { PLAN_PRICES, SUPPORT_EMAIL } from "../config";
+import { APP_NAME, PLAN_PRICES, SUPPORT_EMAIL } from "../config";
 import type { Plan } from "../lib/business"; // type only: this page loads no Supabase code
 import { PLAN_FEATURES, PLAN_LIMITS, PLAN_NAMES } from "../lib/limits";
 import { formatPaise } from "../lib/money";
@@ -207,7 +207,7 @@ const OUTLINE_BUTTON =
 function Pricing() {
   const [period, setPeriod] = useState<Period>("monthly");
   return (
-    <Section id="pricing" title="Pricing" hint="Free se shuru karo. Zarurat ho tab upgrade karo." tint>
+    <Section id="pricing" title={`${APP_NAME} pricing`} hint="Free se shuru karo. Zarurat ho tab upgrade karo." tint>
       <div role="group" aria-label="Price: monthly ya yearly" className="mx-auto flex w-fit rounded-full border border-gray-300 bg-white p-1 shadow-sm">
         {(["monthly", "yearly"] as const).map((p) => (
           <button
@@ -299,7 +299,7 @@ function Faq() {
     ],
     [
       "Customer ko spam jayega?",
-      "Nahi. App khud koi message nahi bhejta. Reminder button aapke phone mein WhatsApp kholta hai, message likha hua hota hai, aur bhejna ya na bhejna aapke haath mein hai. Reminder sirf aapke apne customers ko jaata hai. Jo customer mana kar de (opt-out), uske liye WhatsApp button dikhta hi nahi.",
+      `Nahi. ${APP_NAME} khud koi WhatsApp message nahi bhejta. Reminder button aapke phone mein WhatsApp kholta hai, message likha hua hota hai, aur bhejna ya na bhejna aapke haath mein hai. Reminder sirf aapke apne customers ko jaata hai. Jo customer mana kar de (opt-out), uske liye WhatsApp button dikhta hi nahi.`,
     ],
     [
       "Phone se chalega?",
@@ -307,7 +307,7 @@ function Faq() {
     ],
     [
       "Payment kaise?",
-      "Free plan ke liye kuch nahi dena. Lite ya Pro ke liye app ke Plans page par UPI se pay karo aur UTR number bhejo; check karke 24 ghante ke andar plan chalu ho jaata hai. Aapke customers aapko seedha UPI ya cash dete hain. App sirf hisaab rakhta hai, paisa beech mein nahi aata.",
+      `Free plan ke liye kuch nahi dena. Lite ya Pro ke liye app ke Plans page par UPI se pay karo aur UTR number bhejo; check karke 24 ghante ke andar plan chalu ho jaata hai. Aapke customers aapko seedha UPI ya cash dete hain. ${APP_NAME} sirf hisaab rakhta hai, paisa beech mein nahi aata.`,
     ],
   ];
   return (

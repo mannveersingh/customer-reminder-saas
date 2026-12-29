@@ -1,7 +1,7 @@
 // Order emails, the UTR claim and the dashboard's "tell the customer" request.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../index";
-import { maskEmail, parseSender } from "../lib/email";
+import { maskEmail, senderAddress } from "../lib/email";
 import { orderEmail, type EmailOrder } from "../lib/orderEmails";
 import { EMAILS_PER_BUSINESS_PER_DAY, EMAILS_PER_DAY } from "../lib/notify";
 
@@ -13,8 +13,8 @@ const env = {
   SUPABASE_URL: "https://project.supabase.co",
   SUPABASE_SERVICE_ROLE_KEY: "sb_secret_test",
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
-  BREVO_API_KEY: "brevo-secret-key",
-  EMAIL_FROM: "Orders <orders@example.in>",
+  ZEPTOMAIL_API_KEY: "zepto-secret-key",
+  EMAIL_FROM: "orders@example.in",
 };
 
 const saved: EmailOrder = {
@@ -37,8 +37,8 @@ const saved: EmailOrder = {
   owner_email: "owner@example.com",
 };
 
-type Answers = { order?: Partial<EmailOrder> | null; brevo?: (n: number) => Response; begin?: unknown; claim?: Response };
-type Sent = { to: { email: string }[]; subject: string; textContent: string; htmlContent: string };
+type Answers = { order?: Partial<EmailOrder> | null; zepto?: (n: number) => Response; begin?: unknown; claim?: Response };
+type Sent = { to: { email_address: { address: string; name: string } }[]; subject: string; textbody: string; htmlbody: string };
 
 let logs: string[] = [];
 let ip = 0;
@@ -48,17 +48,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-// Fake Cloudflare, Supabase and Brevo. Returns what was sent to each.
-function fake({ order = {}, brevo = () => Response.json({ messageId: "1" }, { status: 201 }), begin = { id: "log-1" }, claim }: Answers = {}) {
+// Fake Cloudflare, Supabase and ZeptoMail. Returns what was sent to each.
+function fake({ order = {}, zepto = () => Response.json({ message: "OK" }, { status: 201 }), begin = { id: "log-1" }, claim }: Answers = {}) {
   const emails: Sent[] = [];
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input);
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
     if (url.includes("siteverify")) return Response.json({ success: true });
-    if (url.includes("api.brevo.com")) {
+    if (url.includes("cpaas.zoho.in")) {
       emails.push(body);
-      return brevo(emails.length);
+      return zepto(emails.length);
     }
     if (url.endsWith("/auth/v1/user")) {
       const token = (init?.headers as Record<string, string>).Authorization;
@@ -119,16 +119,37 @@ describe("emails for a new order", () => {
     expect(res.status).toBe(201);
     expect(waited).toBe(1);
     expect(named("create_public_order")[0].args.p_email).toBe("buyer@example.com");
-    expect(emails.map((e) => e.to[0].email)).toEqual(["owner@example.com", "buyer@example.com"]);
+    expect(emails.map((e) => e.to[0].email_address.address)).toEqual(["owner@example.com", "buyer@example.com"]);
     const [owner, customer] = emails;
     for (const text of ["Sharma Kirana", "Atta", "₹250", "Ramesh", "98765 43210", "Lane 2", "Unpaid", `http://localhost:5173/dashboard/orders/${ORDER_ID}`]) {
-      expect(owner.subject + owner.textContent).toContain(text);
+      expect(owner.subject + owner.textbody).toContain(text);
     }
-    for (const text of ["Dukaan jald confirm karegi", "₹250", "90000 00001", "sharma@okhdfcbank"]) expect(customer.textContent).toContain(text);
-    expect(customer.textContent).not.toContain("owner@example.com");
-    expect(owner.htmlContent).toContain("Atta &#60;5 kg&#62;"); // names can't add HTML
+    for (const text of ["Dukaan jald confirm karegi", "₹250", "90000 00001", "sharma@okhdfcbank"]) expect(customer.textbody).toContain(text);
+    expect(customer.textbody).not.toContain("owner@example.com");
+    expect(owner.htmlbody).toContain("Atta &#60;5 kg&#62;"); // names can't add HTML
     expect(named("finish_notification").map((c) => c.args.p_sent)).toEqual([true, true]);
     expect(await res.text()).not.toMatch(/@example\.com/); // never in the public answer
+  });
+
+  it.each(["zepto-secret-key", " Zoho-enczapikey zepto-secret-key "])("are sent the way ZeptoMail expects (key %j)", async (key) => {
+    fake();
+    await placeOrder("buyer@example.com", { ...env, ZEPTOMAIL_API_KEY: key });
+    const requests = vi.mocked(globalThis.fetch).mock.calls.filter(([url]) => String(url).includes("zoho"));
+    expect(requests).toHaveLength(2);
+    const [url, init] = requests[1];
+    expect(url).toBe("https://cpaas.zoho.in/v1.1/email");
+    expect(init).toMatchObject({
+      method: "POST",
+      headers: { Authorization: "Zoho-enczapikey zepto-secret-key", "Content-Type": "application/json", Accept: "application/json" },
+    });
+    expect(JSON.parse(init!.body as string)).toEqual({
+      from: { address: "orders@example.in", name: "LinkifyKart" },
+      to: [{ email_address: { address: "buyer@example.com", name: "Ramesh" } }],
+      reply_to: [{ address: "support@linkifykart.com", name: "LinkifyKart" }],
+      subject: "Sharma Kirana: aapka order #3F9A2C mil gaya",
+      htmlbody: expect.stringContaining("LinkifyKart se bheja gaya"),
+      textbody: expect.stringContaining("LinkifyKart se bheja gaya"),
+    });
   });
 
   it("the customer's email is optional", async () => {
@@ -136,14 +157,14 @@ describe("emails for a new order", () => {
       const { emails, named } = fake({ order: { customer_email: null } });
       expect((await placeOrder(email)).res.status).toBe(201);
       expect(named("create_public_order")[0].args).not.toHaveProperty("p_email");
-      expect(emails.map((e) => e.to[0].email)).toEqual(["owner@example.com"]);
+      expect(emails.map((e) => e.to[0].email_address.address)).toEqual(["owner@example.com"]);
       vi.mocked(globalThis.fetch).mockRestore();
     }
     fake();
     expect((await placeOrder("not-an-email")).res.status).toBe(400);
   });
 
-  it.each(["BREVO_API_KEY", "EMAIL_FROM"])("are skipped when %s is missing", async (name) => {
+  it.each(["ZEPTOMAIL_API_KEY", "EMAIL_FROM"])("are skipped when %s is missing", async (name) => {
     const { emails, named } = fake();
     expect((await placeOrder("buyer@example.com", { ...env, [name]: "" })).res.status).toBe(201);
     expect(emails).toHaveLength(0);
@@ -152,26 +173,26 @@ describe("emails for a new order", () => {
   });
 
   it("never fail the order: one retry, then a log line with a masked address", async () => {
-    const { emails, named } = fake({ order: { customer_email: null }, brevo: () => Response.json({ message: "owner@example.com" }, { status: 500 }) });
+    const { emails, named } = fake({ order: { customer_email: null }, zepto: () => Response.json({ message: "owner@example.com" }, { status: 500 }) });
     expect((await placeOrder()).res.status).toBe(201);
     expect(emails).toHaveLength(2);
     expect(named("finish_notification")[0].args.p_sent).toBe(false);
     const all = logs.join("\n");
     expect(all).toContain('"email_failed"');
     expect(all).toContain("o***@example.com");
-    for (const secret of ["owner@example.com", "buyer@example.com", "brevo-secret-key", "sb_secret_test"]) expect(all).not.toContain(secret);
+    for (const secret of ["owner@example.com", "buyer@example.com", "zepto-secret-key", "sb_secret_test"]) expect(all).not.toContain(secret);
   });
 
   it("don't retry an answer that would be the same again", async () => {
-    const { emails } = fake({ order: { customer_email: null }, brevo: () => Response.json({ code: "unauthorized" }, { status: 401 }) });
+    const { emails } = fake({ order: { customer_email: null }, zepto: () => Response.json({ code: "unauthorized" }, { status: 401 }) });
     expect((await placeOrder()).res.status).toBe(201);
     expect(emails).toHaveLength(1);
   });
 
-  it("survive a dropped connection to Brevo", async () => {
+  it("survive a dropped connection to ZeptoMail", async () => {
     const { emails } = fake({
       order: { customer_email: null },
-      brevo: (n) => {
+      zepto: (n) => {
         if (n === 1) throw new TypeError("network down");
         return Response.json({}, { status: 201 });
       },
@@ -217,10 +238,10 @@ describe("UTR from the customer", () => {
     const { emails } = fake({ order: { payment_claim: "payment_claimed", utr_last4: "8901" } });
     await claimUtr("412345678901");
     expect(emails).toHaveLength(1);
-    expect(emails[0].to[0].email).toBe("owner@example.com");
+    expect(emails[0].to[0].email_address.address).toBe("owner@example.com");
     expect(emails[0].subject).toContain("payment check karo");
-    expect(emails[0].textContent).toContain("₹250");
-    expect(emails[0].textContent).toContain("8901");
+    expect(emails[0].textbody).toContain("₹250");
+    expect(emails[0].textbody).toContain("8901");
     expect(JSON.stringify(emails[0]) + logs.join()).not.toContain("412345678901");
   });
 
@@ -270,7 +291,7 @@ describe("after the owner changes an order", () => {
   ] as const)("%s %j: the customer gets an email", async (event, order, subject) => {
     const { emails, named } = fake({ order });
     expect((await tell(event)).res.status).toBe(202);
-    expect(emails.map((e) => e.to[0].email)).toEqual(["buyer@example.com"]);
+    expect(emails.map((e) => e.to[0].email_address.address)).toEqual(["buyer@example.com"]);
     expect(emails[0].subject).toContain(subject);
     expect(named("order_for_email")[0].args.p_owner).toBe(OWNER);
   });
@@ -312,8 +333,8 @@ describe("email helpers", () => {
   });
 
   it("reads EMAIL_FROM with and without a name", () => {
-    expect(parseSender("Orders <a@b.in>")).toEqual({ name: "Orders", email: "a@b.in" });
-    expect(parseSender(" a@b.in ")).toEqual({ name: "Customer Reminder", email: "a@b.in" });
+    expect(senderAddress("Orders <a@b.in>")).toBe("a@b.in");
+    expect(senderAddress(" a@b.in ")).toBe("a@b.in");
   });
 
   it("asks for no payment on a paid order", () => {

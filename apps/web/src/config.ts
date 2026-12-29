@@ -1,12 +1,12 @@
-// The only place the app name is defined. Brand is not final.
-export const APP_NAME = "Customer Reminder";
+// The only place the app name is defined.
+export const APP_NAME = "LinkifyKart";
 
 // Where people write for help, privacy questions and data deletion.
-export const SUPPORT_EMAIL = "mannveer.com@gmail.com";
+export const SUPPORT_EMAIL = "support@linkifykart.com";
 
 // Used with APP_NAME for the page title, the search result text and link previews.
 // No brand name in these: the build adds APP_NAME (see vite.config.ts).
-export const APP_TAGLINE = "Customer ko wapas lao, bina bhoole";
+export const APP_TAGLINE = "Customer wapas, baar baar";
 export const APP_DESCRIPTION =
   "Due reminders, order link aur udhaar hisaab: dukaan aur service business ke liye sab ek jagah. One-tap WhatsApp reminders. Free plan se shuru karo.";
 

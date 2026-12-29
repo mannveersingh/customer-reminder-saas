@@ -19,8 +19,8 @@ A SaaS for local businesses in India with two modes:
 - No Next.js. No custom auth (use Supabase Auth). No paid services.
 
 ## Brand
-- Brand name and domain are NOT final.
-- Read the app name from one config constant: `APP_NAME` in `apps/web/src/config.ts` and `apps/api/src/config.ts`. Default: `"Customer Reminder"`.
+- Brand: LinkifyKart. Domain: linkifykart.com. Tagline: "Customer wapas, baar baar". Support: support@linkifykart.com.
+- Read the app name from one config constant: `APP_NAME` in `apps/web/src/config.ts` and `apps/api/src/config.ts`. Value: `"LinkifyKart"`.
 - Never hardcode a brand name anywhere else.
 
 ## Money

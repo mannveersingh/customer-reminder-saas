@@ -15,7 +15,7 @@ All services below have free tiers. Never paste real keys into git, chat, or cod
    - [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration): set **Site URL** to `http://localhost:5173` while developing (your Pages URL later). Add `http://localhost:5173/**` to **Redirect URLs**, and later `https://your-pages-domain/**`. Confirmation and password reset emails link back to these.
    - [Email provider](https://supabase.com/dashboard/project/_/auth/providers?provider=Email): set **Minimum password length** to 8, so the server enforces the same rule as the app, and **Password requirements** to **Letters and digits**. Keep **Confirm email** on for real users: it also stops signup from telling strangers which emails have an account. For quick local testing you can turn it off on a test project; signup then logs in straight away.
    - [Sign In / Providers](https://supabase.com/dashboard/project/_/auth/providers): keep **Allow anonymous sign-ins** off. The app doesn't use them (and the database refuses a business for them anyway).
-   - Emails: the built-in sender only delivers to your Supabase team's email addresses, and only about 2 emails per hour. That is enough to test with your own email. Before real shopkeepers sign up, set up [custom SMTP](https://supabase.com/dashboard/project/_/auth/smtp). Resend and Brevo have free tiers.
+   - Emails: the built-in sender only delivers to your Supabase team's email addresses, and only about 2 emails per hour. That is enough to test with your own email. Before real shopkeepers sign up, set up [custom SMTP](https://supabase.com/dashboard/project/_/auth/smtp) with ZeptoMail: the values are in [section 4.5](#45-emails-zoho-zeptomail).
    - [CAPTCHA protection](https://supabase.com/dashboard/project/_/auth/protection): once you have a Turnstile secret key (below), turn it on, choose Turnstile and paste the secret key. Supabase then rejects signup, login and password reset requests without a valid Turnstile token.
 
 ### Cloudflare
@@ -42,8 +42,8 @@ Repo: https://github.com/mannveersingh/customer-reminder-saas
 | `SUPABASE_SERVICE_ROLE_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Never in frontend or git |
 | `TURNSTILE_SECRET_KEY` | `apps/api/.dev.vars`, Worker secret, Supabase CAPTCHA setting | **Yes** | Never in frontend or git. Locally the test secret `1x0000000000000000000000000000000AA` |
 | `ALLOWED_ORIGINS` | `apps/api/.dev.vars`, Worker secret | No | Comma-separated, e.g. `https://customer-reminder-saas.pages.dev`. Empty = the API accepts no browser origin, so every shop order fails with "Order could not be sent" |
-| `BREVO_API_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Order emails (4.5). Empty = no emails; orders work as before |
-| `EMAIL_FROM` | `apps/api/.dev.vars`, Worker secret | No | The sender you verified in Brevo: `orders@example.in` or `Shop Orders <orders@example.in>` |
+| `ZEPTOMAIL_API_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Order emails (4.5). Empty = no emails; orders work as before |
+| `EMAIL_FROM` | `apps/api/.dev.vars`, Worker secret | No | The sender address: `orders@linkifykart.com`. Its domain must be verified in Zoho CPaaS. The sender name is always `APP_NAME` |
 | `CLOUDFLARE_API_TOKEN` | GitHub environment `production` secret | **Yes** | For the deploy workflow only |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub environment `production` secret | No | For the deploy workflow only |
 
@@ -97,7 +97,7 @@ Later: a payment gateway such as Razorpay can verify by itself. Its webhook tell
 
 ### Landing page and legal pages
 - The landing page (`/`), `/privacy` and `/terms` load without Supabase code, so they open fast. The page title, description and link-preview tags are written into `index.html` at build time from `APP_NAME`, `APP_TAGLINE` and `APP_DESCRIPTION` in `apps/web/src/config.ts`.
-- The help email shown on the site is `SUPPORT_EMAIL` in `apps/web/src/config.ts`, next to `APP_NAME`.
+- The help email shown on the site is `SUPPORT_EMAIL` in `apps/web/src/config.ts`, next to `APP_NAME`. The Worker's copy in `apps/api/src/config.ts` is the reply-to address of the order emails.
 - Before launch: replace the placeholder `apps/web/public/favicon.svg`, and have a lawyer read `pages/Privacy.tsx` and `pages/Terms.tsx`.
 - Once the domain is final, add `og:image` (a 1200×630 PNG) and `og:url` to `apps/web/index.html` for nicer WhatsApp previews.
 
@@ -190,17 +190,30 @@ Each command asks for the value. Paste it at the prompt, never on the command li
   No line back means `ALLOWED_ORIGINS` doesn't list that address. The Worker's logs then show `cors_refused` with `allowed: 0` when the setting is empty.
 - Secrets apply at once; no redeploy is needed. Deploys from GitHub keep them. `npx wrangler secret list` shows the names, never the values.
 
-### 4.5 Order emails (Brevo)
-1. Sign up at https://www.brevo.com (the free plan sends 300 emails a day for the whole account).
-2. **Senders, Domains & Dedicated IPs > Senders > Add a sender**: your email address, then confirm it with the code or link Brevo sends. Best is an address on your own domain, with the domain authenticated in Brevo (SPF/DKIM). A Gmail address works for testing, but its emails often land in Spam.
-3. **SMTP & API > API Keys > Generate a new API key**. Copy it once. It is a secret. (The SMTP key is a different thing.)
-4. **Security > Authorized IPs**: turn off blocking of unknown IP addresses for API keys. Cloudflare Workers have no fixed IP address, so with blocking on, Brevo refuses the emails.
-5. Run `supabase/migrations/0008_email_notifications.sql` in the Supabase SQL editor **before** deploying this version.
-6. From `apps/api`:
+### 4.5 Emails (Zoho ZeptoMail)
+Order emails go from the Worker through ZeptoMail (now part of Zoho CPaaS), India data centre.
+
+1. In the Zoho CPaaS console, add the domain `linkifykart.com` and create the DNS records it shows (in Cloudflare DNS). Wait until the domain shows as **verified**.
+2. Open the Agent (mail agent) that the domain belongs to and copy its **API key** (Send Mail token) and its **SMTP password**. Both are secrets.
+3. Run `supabase/migrations/0008_email_notifications.sql` in the Supabase SQL editor **before** deploying this version, if you haven't yet.
+4. From `apps/api`, set the two secrets (each command asks for the value):
    ```bash
-   npx wrangler secret put BREVO_API_KEY
+   npx wrangler secret put ZEPTOMAIL_API_KEY
    npx wrangler secret put EMAIL_FROM
    ```
+   `EMAIL_FROM` is `orders@linkifykart.com`. If either is missing, no emails are sent and orders work as usual.
+5. Login emails (confirm email, reset password) are sent by Supabase, not by the Worker. In [custom SMTP](https://supabase.com/dashboard/project/_/auth/smtp), turn it on and enter:
+
+   | Setting | Value |
+   | --- | --- |
+   | Sender email | `noreply@linkifykart.com` |
+   | Sender name | `LinkifyKart` |
+   | Host | `smtp.zeptomail.in` |
+   | Port | `465` |
+   | Username | `emailapikey` |
+   | Password | the ZeptoMail SMTP password |
+
+   The password is stored only in Supabase. Then check the [rate limit](https://supabase.com/dashboard/project/_/auth/rate-limits) for emails, and test with "Forgot password".
 
 | Email | To | When |
 | --- | --- | --- |
@@ -210,9 +223,9 @@ Each command asks for the value. Paste it at the prompt, never on the command li
 | Payment mil gaya | Customer | The owner presses Verify |
 | Confirmed / delivered / cancelled | Customer | The owner changes the status (each once per order) |
 
-**Test it end to end:** place an order on `/s/<your-link>` with your own second email address, enter any 12-digit UTR, then press Verify in **Orders** and change the status. Check both inboxes, and Spam. In the SQL editor, `select kind, recipient_masked, status, created_at from public.notification_log order by created_at desc limit 20;` shows what happened. For the reason of a `failed` email, run `npx wrangler tail customer-reminder-api` and try again: `http_401` means a wrong key or a blocked IP address (step 4), `http_400` usually a sender that isn't verified. `email_not_configured` means a secret is missing.
+**Test it end to end:** place an order on `/s/<your-link>` with your own second email address, enter any 12-digit UTR, then press Verify in **Orders** and change the status. Check both inboxes, and Spam. In the SQL editor, `select kind, recipient_masked, status, created_at from public.notification_log order by created_at desc limit 20;` shows what happened. For the reason of a `failed` email, run `npx wrangler tail customer-reminder-api` and try again: `http_401` or `http_403` usually means a wrong key, `http_400` usually a sender domain that isn't verified. `email_not_configured` means a secret is missing.
 
-**Limits:** 200 emails a day per business and 290 for all businesses together (`apps/api/src/lib/notify.ts`), so the free plan is never exceeded. Above that, emails are skipped and logged, and orders still work. Supabase's login emails count too if you use the same Brevo account for its SMTP: lower the 290 then.
+**Limits:** 200 emails a day per business and 290 for all businesses together (`apps/api/src/lib/notify.ts`), so a flood of orders can't use up the ZeptoMail credits. Above that, emails are skipped and logged, and orders still work. ZeptoMail is prepaid: check your credits and any daily limit in the Zoho console (new accounts may have a low one until Zoho has reviewed them). Supabase's login emails use the same credits but are not counted in the 290.
 
 ### 4.6 Supabase Auth URLs
 In [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration):
@@ -241,7 +254,7 @@ After this, a direct `git push` to `main` is refused: push a branch, open a pull
 4. Headers: `curl -sI https://<project>.pages.dev/dashboard` shows `content-security-policy` with your Supabase and Worker addresses.
 
 ### 4.10 Custom domain (later)
-When the brand and domain are final (say `example.in`):
+The live domain is `linkifykart.com`. To move to another one (say `example.in`):
 1. Add the domain to Cloudflare (free plan) and change the nameservers at your registrar.
 2. Pages project, **Custom domains > Set up a custom domain**: `app.example.in` (or the bare domain). Cloudflare adds the DNS record.
 3. Worker, **Settings > Domains & Routes > Add > Custom domain**: `api.example.in`.
@@ -249,6 +262,6 @@ When the brand and domain are final (say `example.in`):
 5. Worker secret `ALLOWED_ORIGINS` = `https://app.example.in,https://<project>.pages.dev` (`npx wrangler secret put ALLOWED_ORIGINS`). Remove the pages.dev address once the new domain works.
 6. Supabase **Site URL** = `https://app.example.in`, and add `https://app.example.in/**` to **Redirect URLs**.
 7. Turnstile widget, **Settings > Hostname Management**: add `app.example.in`.
-8. `apps/web/index.html`: add `og:url` and `og:image`. If you want a help address on the domain, change `SUPPORT_EMAIL` in `apps/web/src/config.ts`.
+8. `apps/web/index.html`: add `og:url` and `og:image`. For a new help address, change `SUPPORT_EMAIL` in both `config.ts` files.
 
 **Database**: run each file in `supabase/migrations/` in the Supabase SQL editor, in order (section 1). Migrations are not run by CI or the deploy.

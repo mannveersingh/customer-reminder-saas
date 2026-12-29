@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { SiteFooter, SiteHeader } from "../components/Site";
 import { buttonClass } from "../components/ui";
+import { APP_NAME, APP_TAGLINE } from "../config";
 import { hasSavedSession } from "../lib/savedSession";
 import { demoWhatsappLink } from "../lib/site";
 import { usePageTitle } from "../lib/usePageTitle";
@@ -27,10 +28,10 @@ export default function Landing() {
             Dukaan aur service business ke liye
           </p>
           <h1 className="max-w-3xl text-4xl leading-tight font-extrabold tracking-tight text-balance md:text-6xl">
-            Customer ko wapas lao, bina bhoole.
+            {APP_TAGLINE}
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-gray-700 md:text-xl">
-            Dukaan aur service business ke liye due reminders, order link, udhaar hisaab — sab ek jagah.
+            {APP_NAME}: dukaan aur service business ke liye due reminders, order link, udhaar hisaab — sab ek jagah.
           </p>
           <div className="mt-8 grid max-w-md gap-3">
             <Link to="/signup" className={buttonClass("primary", "", "lg")}>

@@ -6,8 +6,8 @@ import { goesToOwner, orderEmail, type EmailKind, type EmailOrder } from "./orde
 import { allowedOrigins } from "./origins";
 import { callFunction } from "./supabase";
 
-// Emails per day (India time). Brevo's free plan sends 300 a day for the whole account, so
-// there is a cap for all shops together as well. Raise both after upgrading Brevo.
+// Emails per day (India time): per shop, and for all shops together. ZeptoMail charges per
+// email, so the second one limits what a flood of orders can cost. Raise it as shops are added.
 export const EMAILS_PER_BUSINESS_PER_DAY = 200;
 export const EMAILS_PER_DAY = 290;
 
@@ -36,6 +36,7 @@ export async function notify(env: Bindings, orderId: string, kinds: (o: EmailOrd
   for (const kind of kinds(order)) {
     const to = goesToOwner(kind) ? order.owner_email : order.customer_email;
     if (!to) continue; // the customer gave no email
+    const toName = goesToOwner(kind) ? order.business_name : order.customer_name;
     const facts = { kind, order: order.code, to: maskEmail(to) };
 
     const slot = await callFunction<{ id?: string; skip?: "duplicate" | "limit" }>(env, "begin_notification", {
@@ -54,7 +55,7 @@ export async function notify(env: Bindings, orderId: string, kinds: (o: EmailOrd
       continue;
     }
 
-    const result = await sendEmail(env, { to, ...orderEmail(kind, order, site) });
+    const result = await sendEmail(env, { to, toName, ...orderEmail(kind, order, site) });
     if (result.ok) log("email_sent", facts);
     else log("email_failed", { ...facts, reason: result.reason });
     await callFunction(env, "finish_notification", { p_id: slot.data.id, p_sent: result.ok });
