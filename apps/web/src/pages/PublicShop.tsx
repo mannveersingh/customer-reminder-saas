@@ -7,6 +7,7 @@ import { photoUrl } from "../lib/products";
 import {
   forgetRequest,
   loadShop,
+  ORDER_MESSAGES,
   placeOrder,
   requestIdFor,
   saveBuyer,
@@ -260,13 +261,20 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     setFailure(null);
     const parsed = orderCustomerSchema.safeParse(buyer);
     if (!parsed.success) return setErrors(fieldErrors(parsed.error));
     setErrors({});
-    if (captcha.blocker) return setFailure({ status: 0, error: captcha.blocker });
+    // The button stays off until the security check gives a token. This covers Enter in a field.
+    const token = captcha.token;
+    if (!token) {
+      const why = captcha.status === "failed" && captcha.blocker ? captcha.blocker : ORDER_MESSAGES.checkPending;
+      return setFailure({ status: 0, error: why });
+    }
 
     setBusy(true);
+    captcha.reset(); // a token works once: from here on, the next try waits for a new one
     const items = lines.map((l) => ({ product_id: l.product.id, qty: l.qty }));
     const cart = Object.fromEntries(items.map((i) => [i.product_id, i.qty]));
     const result = await placeOrder({
@@ -274,10 +282,9 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
       request_id: requestIdFor(business.slug, cart, parsed.data),
       items,
       customer: parsed.data,
-      turnstile_token: captcha.token ?? "",
+      turnstile_token: token,
     });
     setBusy(false);
-    captcha.reset();
     if (result.ok) return onPlaced(result.placed);
 
     setFailure(result.failure);
@@ -354,8 +361,16 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
         )}
         {/* After the monthly limit, trying again can't work; WhatsApp above is the way. */}
         {!fallback && (
-          <Button type="submit" disabled={busy || lines.length === 0}>
-            {busy ? "Placing order…" : canRetry ? "Try again" : `Place order · ${formatPaise(total)}`}
+          <Button type="submit" disabled={busy || lines.length === 0 || !captcha.token}>
+            {busy
+              ? "Placing order…"
+              : !captcha.token
+                ? captcha.status === "failed"
+                  ? "Security check baaki hai"
+                  : "Verifying…"
+                : canRetry
+                  ? "Try again"
+                  : `Place order · ${formatPaise(total)}`}
           </Button>
         )}
       </form>

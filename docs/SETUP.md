@@ -41,7 +41,7 @@ Repo: https://github.com/mannveersingh/customer-reminder-saas
 | `SUPABASE_URL` | `apps/api/.dev.vars`, Worker secret | No | Same project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | `apps/api/.dev.vars`, Worker secret | **Yes** | Never in frontend or git |
 | `TURNSTILE_SECRET_KEY` | `apps/api/.dev.vars`, Worker secret, Supabase CAPTCHA setting | **Yes** | Never in frontend or git. Locally the test secret `1x0000000000000000000000000000000AA` |
-| `ALLOWED_ORIGINS` | `apps/api/.dev.vars`, Worker secret | No | Comma-separated, e.g. `https://your-project.pages.dev`. Empty = the API accepts no browser origin |
+| `ALLOWED_ORIGINS` | `apps/api/.dev.vars`, Worker secret | No | Comma-separated, e.g. `https://customer-reminder-saas.pages.dev`. Empty = the API accepts no browser origin, so every shop order fails with "Order could not be sent" |
 | `CLOUDFLARE_API_TOKEN` | GitHub environment `production` secret | **Yes** | For the deploy workflow only |
 | `CLOUDFLARE_ACCOUNT_ID` | GitHub environment `production` secret | No | For the deploy workflow only |
 
@@ -80,13 +80,14 @@ With the test site key, login and signup also send a test token. That's fine whi
 
 ### Plan payments and admin
 1. Set `VITE_PLATFORM_UPI_ID` in `apps/web/.env.local` to the UPI ID that receives plan payments, then restart `dev:web`.
-2. The prices in `PLAN_PRICES` (`apps/web/src/config.ts`, in paise) are **placeholders**. Set your real prices before launch.
+2. The prices are `PLAN_PRICES` in `apps/web/src/config.ts`, in paise: Lite ₹499 a month or ₹4,999 a year, Pro ₹999 a month or ₹9,999 a year. The landing page, the Plans page, the Terms and the admin's amount check all read them, so change a price only there. The plan cards' feature lines are `PLAN_FEATURES` in `apps/web/src/lib/limits.ts`.
 3. Make yourself admin (SQL in `supabase/README.md`, section 2). Log in and open `/admin` (or **Settings > Open admin panel**).
 4. A shop pays by UPI and sends the UTR from **Plans**. Check the UTR and the amount in your bank or UPI app (the admin page flags an amount that isn't the plan price), then press **Verify** in `/admin`. The shop's plan switches on for 30 days (monthly) or 365 days (yearly).
 
 ### Landing page and legal pages
 - The landing page (`/`), `/privacy` and `/terms` load without Supabase code, so they open fast. The page title, description and link-preview tags are written into `index.html` at build time from `APP_NAME`, `APP_TAGLINE` and `APP_DESCRIPTION` in `apps/web/src/config.ts`.
-- Before launch: set `CONTACT_EMAIL` in `apps/web/src/config.ts` (now `support@example.com`), replace the placeholder `apps/web/public/favicon.svg`, and have a lawyer read `pages/Privacy.tsx` and `pages/Terms.tsx`.
+- The help email shown on the site is `SUPPORT_EMAIL` in `apps/web/src/config.ts`, next to `APP_NAME`.
+- Before launch: replace the placeholder `apps/web/public/favicon.svg`, and have a lawyer read `pages/Privacy.tsx` and `pages/Terms.tsx`.
 - Once the domain is final, add `og:image` (a 1200×630 PNG) and `og:url` to `apps/web/index.html` for nicer WhatsApp previews.
 
 ## 4. Deploy
@@ -167,7 +168,15 @@ npx wrangler secret put ALLOWED_ORIGINS
 Each command asks for the value. Paste it at the prompt, never on the command line (it would stay in your shell history).
 
 - `SUPABASE_URL`: the project URL. `SUPABASE_SERVICE_ROLE_KEY`: the `sb_secret_...` key. `TURNSTILE_SECRET_KEY`: from 4.3.
-- `ALLOWED_ORIGINS`: `https://<project>.pages.dev`. Separate several with commas. Until it is set, the API accepts no browser origin.
+- `ALLOWED_ORIGINS`: `https://<project>.pages.dev` (for this repo: `https://customer-reminder-saas.pages.dev`). Separate several with commas. Until it is set, the API accepts no browser origin and every shop order fails with "Order could not be sent".
+- Store all four as **secrets**: these commands, or the dashboard with type **Secret**. A plain-text dashboard variable is deleted by the next deploy from GitHub, because `wrangler.toml` lists no variables.
+- Check the CORS answer for your site (it must include `access-control-allow-origin`):
+  ```bash
+  curl -si -X OPTIONS https://customer-reminder-api.<your-subdomain>.workers.dev/public/orders \
+    -H "Origin: https://<project>.pages.dev" -H "Access-Control-Request-Method: POST" \
+    -H "Access-Control-Request-Headers: content-type" | grep -i access-control-allow-origin
+  ```
+  No line back means `ALLOWED_ORIGINS` doesn't list that address. The Worker's logs then show `cors_refused` with `allowed: 0` when the setting is empty.
 - Secrets apply at once; no redeploy is needed. Deploys from GitHub keep them. `npx wrangler secret list` shows the names, never the values.
 
 ### 4.5 Supabase Auth URLs
@@ -205,6 +214,6 @@ When the brand and domain are final (say `example.in`):
 5. Worker secret `ALLOWED_ORIGINS` = `https://app.example.in,https://<project>.pages.dev` (`npx wrangler secret put ALLOWED_ORIGINS`). Remove the pages.dev address once the new domain works.
 6. Supabase **Site URL** = `https://app.example.in`, and add `https://app.example.in/**` to **Redirect URLs**.
 7. Turnstile widget, **Settings > Hostname Management**: add `app.example.in`.
-8. `apps/web/index.html`: add `og:url` and `og:image`. Set `CONTACT_EMAIL` in `apps/web/src/config.ts` to an address on the domain.
+8. `apps/web/index.html`: add `og:url` and `og:image`. If you want a help address on the domain, change `SUPPORT_EMAIL` in `apps/web/src/config.ts`.
 
 **Database**: run each file in `supabase/migrations/` in the Supabase SQL editor, in order (section 1). Migrations are not run by CI or the deploy.

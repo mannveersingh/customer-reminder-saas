@@ -14,6 +14,7 @@
 /reset-password   /  200
 /privacy          /  200
 /terms            /  200
+/s                /  200
 # Wildcards last (Pages checks exact paths faster).
 /dashboard/*      /  200
 /s/*              /  200

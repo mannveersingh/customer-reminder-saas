@@ -96,8 +96,17 @@ export function forgetRequest(slug: string) {
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "";
 
-// `code` is the reason from the API, e.g. "shop_closed" or "order_limit_reached".
+// `code` is the reason from the API, e.g. "shop_closed", "order_limit_reached" or
+// "turnstile_failed" (the security check), or "network" when no answer came back at all.
 export type OrderFailure = { status: number; error: string; code?: string; unavailable?: string[] };
+
+// Only a request that got no answer may blame the internet. A failed security check never does.
+export const ORDER_MESSAGES = {
+  network: "Order could not be sent. Please check your internet and try again.",
+  checkFailed: "Security check pass nahi hua. Naya check ho raha hai, ek second ruko, phir Try again dabao.",
+  checkPending: "Security check ho raha hai, ek second ruko.",
+  server: "Could not place the order. Please try again.",
+};
 
 export async function placeOrder(body: {
   slug: string;
@@ -117,17 +126,22 @@ export async function placeOrder(body: {
     });
     const json = (await res.json().catch(() => ({}))) as Partial<PlacedOrder & OrderFailure>;
     if (res.ok) return { ok: true, placed: json as PlacedOrder };
+    if (json.code === "turnstile_failed") {
+      return { ok: false, failure: { status: res.status, error: ORDER_MESSAGES.checkFailed, code: json.code } };
+    }
     return {
       ok: false,
       failure: {
         status: res.status,
-        error: json.error ?? "Could not place the order. Please try again.",
+        error: json.error ?? ORDER_MESSAGES.server,
         code: json.code,
         unavailable: json.unavailable,
       },
     };
   } catch {
-    return { ok: false, failure: { status: 0, error: "Order could not be sent. Please check your internet and try again." } };
+    // No answer at all: offline, the connection dropped, a 20 second timeout, or the browser
+    // blocked the request (for example when the API's ALLOWED_ORIGINS doesn't list this site).
+    return { ok: false, failure: { status: 0, error: ORDER_MESSAGES.network, code: "network" } };
   } finally {
     clearTimeout(timer);
   }

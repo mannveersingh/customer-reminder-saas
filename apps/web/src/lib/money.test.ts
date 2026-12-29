@@ -20,7 +20,7 @@ describe("parseRupees", () => {
 
   it("never uses floating point: 0.1 + 0.2 style amounts stay exact", () => {
     expect(parseRupees("0.10")! + parseRupees("0.20")!).toBe(30);
-    expect(parseRupees("19.99")).toBe(1999);
+    expect(parseRupees("12.99")).toBe(1299);
   });
 });
 

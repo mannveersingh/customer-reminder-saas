@@ -18,7 +18,7 @@ function split(paise: number) {
   return { rupees: (abs - rest) / 100, decimals: rest ? `.${String(rest).padStart(2, "0")}` : "" };
 }
 
-// UPI links want rupees with two decimals: 199900 -> "1999.00"
+// UPI links want rupees with two decimals: 499900 -> "4999.00"
 export function upiAmount(paise: number): string {
   const { rupees, decimals } = split(paise);
   return `${rupees}${decimals || ".00"}`;

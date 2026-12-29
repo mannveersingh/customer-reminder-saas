@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { APP_NAME, CONTACT_EMAIL } from "../config";
+import { APP_NAME, SUPPORT_EMAIL } from "../config";
 import { hasSavedSession } from "../lib/savedSession";
 import { usePageTitle } from "../lib/usePageTitle";
 
@@ -52,8 +52,8 @@ export function SiteFooter() {
         </nav>
         <p className="mt-4 text-base text-gray-700">
           Help:{" "}
-          <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium break-words text-accent underline">
-            {CONTACT_EMAIL}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium break-words text-accent underline">
+            {SUPPORT_EMAIL}
           </a>
         </p>
         <p className="mt-6 text-sm text-gray-600">

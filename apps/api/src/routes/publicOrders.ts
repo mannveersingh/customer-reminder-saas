@@ -81,16 +81,17 @@ publicOrders.post(
 
     const input = await parseJson(c, orderSchema);
 
-    const verified = await verifyTurnstile({
+    const check = await verifyTurnstile({
       secret: c.env.TURNSTILE_SECRET_KEY,
       token: input.turnstile_token,
       ip,
       hosts: allowedHosts(c.env.ALLOWED_ORIGINS),
-      action: "order",
     });
-    if (!verified) {
-      log("order_rejected", { reason: "turnstile" });
-      return c.json({ error: "Security check failed. Please try again." }, 403);
+    if (!check.ok) {
+      // Only the error codes: never the token or the secret.
+      log("order_rejected", { reason: "turnstile", codes: check.codes.join(",") });
+      // The shop page shows its own "security check" message for this code and gets a new token.
+      return c.json({ error: "Security check failed. Please wait for a new check and try again.", code: "turnstile_failed" }, 403);
     }
 
     // Counted only after the security check, so requests with junk tokens can't use up

@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { upiAmount } from "./money";
-import { PERIOD_DAYS, PLAN_LIMITS, planExpired } from "./plans";
+import { PLAN_PRICES } from "../config";
+import { CUSTOMER_LIMITS, ORDER_LIMITS, PRODUCT_LIMITS } from "./limits";
+import { formatPaise } from "./money";
+import { PERIOD_DAYS, PLAN_FEATURES, PLAN_LIMITS, planExpired } from "./plans";
 import { utrSchema } from "./validation";
 
 afterEach(() => {
@@ -11,7 +14,7 @@ afterEach(() => {
 
 describe("plans", () => {
   it("writes UPI amounts without floating point", () => {
-    expect(upiAmount(199900)).toBe("1999.00");
+    expect(upiAmount(499900)).toBe("4999.00");
     expect(upiAmount(37850)).toBe("378.50");
     expect(upiAmount(5)).toBe("0.05");
   });
@@ -21,6 +24,28 @@ describe("plans", () => {
     for (const bad of ["123", "41234567890", "4123456789012", "4123-4567-8901", "UTR412345678901", "T2412281234AB", ""]) {
       expect(utrSchema.safeParse(bad).success, bad).toBe(false);
     }
+  });
+
+  it("has the launch prices", () => {
+    expect(PLAN_PRICES).toEqual({ lite: { monthly: 49900, yearly: 499900 }, pro: { monthly: 99900, yearly: 999900 } });
+    expect([PLAN_PRICES.lite.monthly, PLAN_PRICES.lite.yearly, PLAN_PRICES.pro.monthly, PLAN_PRICES.pro.yearly].map(formatPaise)).toEqual([
+      "₹499",
+      "₹4,999",
+      "₹999",
+      "₹9,999",
+    ]);
+  });
+
+  it("lists each plan's limits from the same numbers the database uses", () => {
+    expect(PLAN_FEATURES.free.slice(0, 3)).toEqual([
+      `${CUSTOMER_LIMITS.free} customers`,
+      `${PRODUCT_LIMITS.free} products / services`,
+      `${ORDER_LIMITS.free} orders har mahine`,
+    ]);
+    expect(PLAN_FEATURES.free.slice(0, 3)).toEqual(["50 customers", "20 products / services", "30 orders har mahine"]);
+    expect(PLAN_FEATURES.lite.slice(0, 3)).toEqual(["500 customers", "200 products", "Unlimited orders"]);
+    expect(PLAN_FEATURES.pro[0]).toBe("Unlimited customers aur products");
+    expect([CUSTOMER_LIMITS.pro, PRODUCT_LIMITS.pro, ORDER_LIMITS.lite, ORDER_LIMITS.pro]).toEqual([null, null, null, null]);
   });
 
   it("knows when a paid plan has ended", () => {
@@ -50,7 +75,7 @@ describe("plans", () => {
     const plans = await import("./plans");
     expect(plans.PLAN_PAYMENTS_ON).toBe(true);
     expect(plans.platformUpiLink("lite", "yearly", "sharma-kirana")).toMatch(
-      /^upi:\/\/pay\?pa=owner@okhdfcbank&pn=[^&]+&am=1999\.00&cu=INR&tn=Lite%20yearly%20sharma-kirana$/,
+      /^upi:\/\/pay\?pa=owner@okhdfcbank&pn=[^&]+&am=4999\.00&cu=INR&tn=Lite%20yearly%20sharma-kirana$/,
     );
   });
 

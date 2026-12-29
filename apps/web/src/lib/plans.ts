@@ -8,7 +8,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { must } from "./useLoad";
 import { uuid } from "./uuid";
 
-export { PLAN_LIMITS, PLAN_NAMES } from "./limits";
+export { PLAN_FEATURES, PLAN_LIMITS, PLAN_NAMES } from "./limits";
 
 export type PaidPlan = "lite" | "pro";
 export type Period = "monthly" | "yearly";

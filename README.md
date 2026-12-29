@@ -4,7 +4,7 @@
 
 A SaaS for local businesses in India, with two modes.
 
-**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, the Today page, shop mode (products with photos, the public order page, orders), service mode (machines, jobs, AMC renewals), payments with the udhaar list, plans (pay by UPI, admin verifies), the admin page, the public landing, Privacy Policy and Terms pages, CI/CD (GitHub Actions for checks and the Worker deploy, Cloudflare Pages for the web app; see `docs/SETUP.md` section 4), and a security audit with its fixes and database tests (`docs/SECURITY-AUDIT.md`). Plan prices, the contact email and the legal text are placeholders to review before launch.
+**Status:** early development. Built: signup, login, onboarding, settings, customers (with CSV import/export), dues with WhatsApp reminders, the Today page, shop mode (products with photos, the public order page, orders), service mode (machines, jobs, AMC renewals), payments with the udhaar list, plans (pay by UPI, admin verifies), the admin page, the public landing, Privacy Policy and Terms pages, CI/CD (GitHub Actions for checks and the Worker deploy, Cloudflare Pages for the web app; see `docs/SETUP.md` section 4), and a security audit with its fixes and database tests (`docs/SECURITY-AUDIT.md`). Prices: Free ₹0, Lite ₹499 a month or ₹4,999 a year, Pro ₹999 a month or ₹9,999 a year (`PLAN_PRICES` in `apps/web/src/config.ts`). The legal text is a placeholder to review before launch.
 
 ## Modes
 

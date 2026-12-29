@@ -224,7 +224,7 @@ describe("Storage", () => {
       // Once a payment points at a screenshot, it no longer counts, and it can't be deleted.
       const sent = await sql(
         A,
-        "insert into public.plan_payments (business_id, plan, amount_paise, reference, screenshot_path) values ($1, 'lite', 19900, '412345678901', $2)",
+        "insert into public.plan_payments (business_id, plan, amount_paise, reference, screenshot_path) values ($1, 'lite', 49900, '412345678901', $2)",
         [SHOP, tenth],
       );
       expect(sent.error).toBeUndefined();

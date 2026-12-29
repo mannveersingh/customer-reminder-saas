@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import { LegalPage } from "../components/Site";
-import { APP_NAME, CONTACT_EMAIL } from "../config";
+import { APP_NAME, SUPPORT_EMAIL } from "../config";
 
 // Plain-language policy written with India's Digital Personal Data Protection Act, 2023 in mind.
 // Have it checked by a lawyer before launch.
 export default function Privacy() {
-  const email = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
+  const email = <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
   return (
     <LegalPage
       title="Privacy Policy"

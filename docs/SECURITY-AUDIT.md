@@ -91,7 +91,7 @@ Tests: `access.test.ts` ("Storage"), `apps/web/src/lib/shop.test.ts`.
 
 Still open: the counters live in each Worker instance's memory, so a spread-out flood is only slowed. A flood can also use up the Workers Free plan's 100,000 requests a day. The database's own limit of 5 orders per phone per hour still holds everywhere. Next steps once the API is on a custom domain: a Cloudflare WAF rate-limiting rule (one is free) and the Workers Rate Limiting binding. Tests: `apps/api/src/routes/publicOrders.test.ts`.
 
-**SEC-09.** The Worker now accepts a token only if Cloudflare says it was solved on one of the `ALLOWED_ORIGINS` sites for the shop's order form (`action: "order"`, which the shop page now sends). Cloudflare's test secrets work only while every allowed origin is `localhost` or `127.0.0.1`, so a test secret left in production refuses every order instead of letting every bot through. Tests: `publicOrders.test.ts` ("Turnstile").
+**SEC-09.** The Worker now accepts a token only if Cloudflare says it was solved on one of the `ALLOWED_ORIGINS` sites. (Until 28 December it also required the form name `action: "order"`. That was dropped so the shop's widget is set up exactly like login and signup; it changed nothing for an attacker, because every token still costs one solve and works once. When a check fails, the Worker logs only the error codes and answers `turnstile_failed`.) Cloudflare's test secrets work only while every allowed origin is `localhost` or `127.0.0.1`, so a test secret left in production refuses every order instead of letting every bot through. Tests: `publicOrders.test.ts` ("Turnstile").
 
 **SEC-10.** A name like "Ramesh. Refund ke liye KYC yahan karein: https://bit.ly/x" became a customer and was then sent from the shop's own WhatsApp in "Namaste {name} ji…". The fix has three parts:
 - Public-order names now allow letters and marks in any script, digits, spaces and `. , ' - ( )`, so a name can't hold a link.
@@ -110,7 +110,7 @@ Tests: `publicOrders.test.ts`, `apps/web/src/lib/validation.test.ts`, `reminders
 
 **SEC-15.** `deploy-api.yml` now runs `npm ci --ignore-scripts`. It was checked in a clean copy: typecheck, 34 tests and the wrangler bundle all work without install scripts. Also recommended: Required reviewers on the `production` environment, and a token limited to Workers Scripts (manual step 6).
 
-**SEC-16.** The admin page already flags an amount that differs from the plan price, and the prices in `PLAN_PRICES` are placeholders. A database price check would have to be changed with every price change. Accepted. When verifying, also check the UPI note (`<plan> <period> <link>`) and the payer's name.
+**SEC-16.** The admin page already flags an amount that differs from the plan price, and the prices live in `PLAN_PRICES`. A database price check would have to be changed with every price change. Accepted. When verifying, also check the UPI note (`<plan> <period> <link>`) and the payer's name.
 
 **SEC-17.** Phone numbers can't be verified without OTP, which needs a paid SMS service. So anyone can place an order with a stranger's number, and that number becomes the shop's customer with reorder reminders. The owner sees every order first and sends every reminder by hand. Accepted as a product decision for now. The fix would be to save the customer and their reminders only when the owner marks the order delivered.
 
@@ -217,7 +217,7 @@ These need your accounts, so the audit couldn't do them.
    - **Minimum password length** 8, and **Password requirements** set to **Letters and digits**.
    - **Allow anonymous sign-ins** off.
    - Remove `http://localhost:5173/**` from **Redirect URLs** on the live project.
-4. **Worker secrets:** `TURNSTILE_SECRET_KEY` must be the real secret (a test secret now refuses every order on a real site), and `ALLOWED_ORIGINS` the exact site addresses, e.g. `https://<project>.pages.dev`.
+4. **Worker secrets:** `TURNSTILE_SECRET_KEY` must be the real secret (a test secret now refuses every order on a real site), and `ALLOWED_ORIGINS` the exact site addresses, e.g. `https://<project>.pages.dev`. Store them as secrets: a plain-text dashboard variable is deleted by the next deploy (`docs/SETUP.md` 4.4).
 5. **Turnstile widget:** its hostnames must include every site in `ALLOWED_ORIGINS`.
 6. **GitHub `production` environment:** add yourself as a **Required reviewer**. Optionally narrow the Cloudflare token to **Account > Workers Scripts > Edit** (`docs/SETUP.md` 4.1).
 7. **Push** the commits: `git push origin main`.

@@ -10,6 +10,7 @@ import { formatPaise } from "../../lib/money";
 import {
   listPlanPayments,
   PERIOD_DAYS,
+  PLAN_FEATURES,
   PLAN_LIMITS,
   PLAN_NAMES,
   PLAN_PAYMENTS_ON,
@@ -24,10 +25,6 @@ import { useLoad } from "../../lib/useLoad";
 import { utrSchema } from "../../lib/validation";
 
 const UpiQr = lazy(() => import("../../components/UpiQr"));
-
-function limitText(n: number | null, what: string) {
-  return n === null ? `Unlimited ${what}` : `${n} ${what}`;
-}
 
 export default function Plans() {
   const { business } = useCurrentBusiness();
@@ -55,10 +52,14 @@ export default function Plans() {
                 : `${formatPaise(planPrice(l.plan, "monthly"))} / month · ${formatPaise(planPrice(l.plan, "yearly"))} / year`}
             </p>
             <ul className="mt-2 space-y-1 text-base text-gray-700">
-              <li>{limitText(l.customers, "customers")}</li>
-              <li>{limitText(l.products, "products")}</li>
-              <li>{l.ordersPerMonth === null ? "Unlimited online orders" : `${l.ordersPerMonth} online orders a month`}</li>
-              <li>WhatsApp reminders, udhaar and payments</li>
+              {PLAN_FEATURES[l.plan].map((feature) => (
+                <li key={feature}>
+                  <span aria-hidden="true" className="mr-2 font-bold text-accent">
+                    ✓
+                  </span>
+                  {feature}
+                </li>
+              ))}
             </ul>
           </li>
         ))}

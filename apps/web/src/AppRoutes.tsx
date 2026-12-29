@@ -49,6 +49,14 @@ function RequireAuth() {
   );
 }
 
+// /s or /s/: a shop link without the shop's name. Logged in: the dashboard. Otherwise: the
+// home page. "Loading…" (never the 404 page) while the saved login is checked.
+function ShopLinkWithoutName() {
+  const { session, loading } = useAuth();
+  if (loading) return <Loading />;
+  return <Navigate to={session ? "/dashboard" : "/"} replace />;
+}
+
 // Every page that needs Supabase. App.tsx loads this file only when one of these pages
 // opens, so the landing and legal pages stay small and fast.
 export default function AppRoutes() {
@@ -80,6 +88,7 @@ function Pages() {
       <Route path="/signup" element={<Signup />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/s" element={<ShopLinkWithoutName />} />
       <Route path="/s/:slug" element={<PublicShop />} />
 
       <Route element={<RequireAuth />}>

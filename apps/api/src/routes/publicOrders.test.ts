@@ -228,7 +228,7 @@ describe("order text", () => {
   it("formats UPI amounts without floating point", () => {
     expect(upiAmount(56400)).toBe("564.00");
     expect(upiAmount(5)).toBe("0.05");
-    expect(upiAmount(199999)).toBe("1999.99");
+    expect(upiAmount(123499)).toBe("1234.99");
   });
 
   it("has no UPI link without a UPI ID", () => {
@@ -253,29 +253,55 @@ describe("order text", () => {
 });
 
 describe("Turnstile", () => {
-  const live = { ...env, TURNSTILE_SECRET_KEY: "fake-live-secret", ALLOWED_ORIGINS: "https://shop.example.in" };
+  const SITE = "https://customer-reminder-saas.pages.dev";
+  const live = { ...env, TURNSTILE_SECRET_KEY: "fake-live-secret", ALLOWED_ORIGINS: SITE };
+  const verifyLog = () => logs.map((l) => JSON.parse(l)).find((l) => l.reason === "turnstile");
 
-  it("accepts a token solved on our site for the order form", async () => {
-    mockFetch({ status: 200, body: placed }, { success: true, hostname: "shop.example.in", action: "order" });
+  it("accepts a token that Cloudflare verified for our site (same widget as login and signup)", async () => {
+    mockFetch({ status: 200, body: placed }, { success: true, hostname: "customer-reminder-saas.pages.dev" });
     expect((await order(goodBody(), undefined, live)).status).toBe(201);
   });
 
   it.each([
-    ["on another site", { success: true, hostname: "evil.example", action: "order" }],
-    ["for another form (login)", { success: true, hostname: "shop.example.in", action: "login" }],
-    ["without a form name", { success: true, hostname: "shop.example.in" }],
-    ["and refused by Cloudflare", { success: false, hostname: "shop.example.in", action: "order" }],
-  ])("refuses a token solved %s", async (_what, answer) => {
+    ["refused by Cloudflare", { success: false, "error-codes": ["invalid-input-response"] }, "invalid-input-response"],
+    ["already used or expired", { success: false, "error-codes": ["timeout-or-duplicate"] }, "timeout-or-duplicate"],
+    ["solved on another site", { success: true, hostname: "evil.example" }, "hostname-mismatch"],
+  ])("refuses a token %s, with a code the shop page understands", async (_what, answer, code) => {
     const fetchMock = mockFetch({ status: 200, body: placed }, answer);
-    expect((await order(goodBody(), undefined, live)).status).toBe(403);
+    const res = await order(goodBody(), undefined, live);
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { code: string }).code).toBe("turnstile_failed");
     expect(sentToDb(fetchMock)).toBeNull();
+    expect(verifyLog()).toEqual({ event: "order_rejected", reason: "turnstile", codes: code });
+  });
+
+  it("logs only the error codes, never the token or the secret", async () => {
+    mockFetch({ status: 200, body: placed }, { success: false, "error-codes": ["invalid-input-response", "<b>not a code</b>"] });
+    const body = { ...goodBody(), turnstile_token: "0.secret-token-value-from-the-widget" };
+    expect((await order(body, undefined, live)).status).toBe(403);
+    const all = logs.join("\n");
+    expect(verifyLog()?.codes).toBe("invalid-input-response");
+    for (const secret of [body.turnstile_token, live.TURNSTILE_SECRET_KEY, "not a code"]) expect(all).not.toContain(secret);
+  });
+
+  it("refuses when Cloudflare can't be reached", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("network down"));
+    expect((await order(goodBody(), undefined, live)).status).toBe(403);
+    expect(verifyLog()?.codes).toBe("siteverify-unreachable");
   });
 
   it("refuses Cloudflare's always-pass test secret on a real site", async () => {
     const fetchMock = mockFetch({ status: 200, body: placed });
-    const res = await order(goodBody(), undefined, { ...env, ALLOWED_ORIGINS: "https://shop.example.in,http://localhost:5173" });
+    const res = await order(goodBody(), undefined, { ...env, ALLOWED_ORIGINS: `${SITE},http://localhost:5173` });
     expect(res.status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(verifyLog()?.codes).toBe("test-secret-on-live-site");
+  });
+
+  it("refuses when no secret is set", async () => {
+    mockFetch({ status: 200, body: placed });
+    expect((await order(goodBody(), undefined, { ...live, TURNSTILE_SECRET_KEY: "" })).status).toBe(403);
+    expect(verifyLog()?.codes).toBe("missing-secret");
   });
 });
 

@@ -109,7 +109,7 @@ describe("UTR (UPI reference number) for plan payments", () => {
   const send = (reference: string | null) =>
     [
       owner(OWNER_A),
-      "insert into public.plan_payments (business_id, plan, amount_paise, method, reference) values ($1, 'lite', 19900, 'upi', $2)",
+      "insert into public.plan_payments (business_id, plan, amount_paise, method, reference) values ($1, 'lite', 49900, 'upi', $2)",
       [SHOP, reference],
     ] as const;
 

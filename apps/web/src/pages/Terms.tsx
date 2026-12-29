@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import { LegalPage } from "../components/Site";
-import { APP_NAME, CONTACT_EMAIL } from "../config";
+import { APP_NAME, PLAN_PRICES, SUPPORT_EMAIL } from "../config";
+import { formatPaise } from "../lib/money";
 
 // Plain-language terms. Have them checked by a lawyer before launch.
 export default function Terms() {
-  const email = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
+  const email = <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
   return (
     <LegalPage
       title="Terms of Use"
@@ -61,6 +62,10 @@ export default function Terms() {
       <h2>7. Plans and payments</h2>
       <ul>
         <li>The Free plan costs nothing and has limits, shown on the pricing section of our home page.</li>
+        <li>
+          Lite costs {formatPaise(PLAN_PRICES.lite.monthly)} a month or {formatPaise(PLAN_PRICES.lite.yearly)} a year. Pro costs{" "}
+          {formatPaise(PLAN_PRICES.pro.monthly)} a month or {formatPaise(PLAN_PRICES.pro.yearly)} a year.
+        </li>
         <li>
           Lite and Pro are paid in advance by UPI, for 1 month (30 days) or 1 year (365 days). Your plan starts after we check the
           payment, within 24 hours.

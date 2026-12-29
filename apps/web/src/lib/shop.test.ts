@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sniffImageType } from "./images";
 import { paiseToInput } from "./money";
 import { ORDER_LIMITS, orderCode } from "./orders";
 import { PRODUCT_LIMITS, thumbPath, uploadErrorMessage } from "./products";
-import { forgetRequest, requestIdFor, whatsappFallback, type ShopBusiness } from "./shop";
+import { forgetRequest, ORDER_MESSAGES, placeOrder, requestIdFor, whatsappFallback, type ShopBusiness } from "./shop";
 import { uuid } from "./uuid";
 
 // A tiny in-memory localStorage for these tests.
@@ -104,5 +104,49 @@ describe("plan limits", () => {
     const orders = sql.match(/when 'orders'\s+then case v_plan when 'free' then (\d+) end/)!;
     expect(PRODUCT_LIMITS).toEqual({ free: Number(products[1]), lite: Number(products[2]), pro: null });
     expect(ORDER_LIMITS).toEqual({ free: Number(orders[1]), lite: null, pro: null });
+  });
+});
+
+describe("order errors on the shop page", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const send = () =>
+    placeOrder({
+      slug: "sharma-kirana",
+      request_id: uuid(),
+      items: [{ product_id: uuid(), qty: 1 }],
+      customer: { name: "Ramesh", phone: "9876543210", address: "" },
+      turnstile_token: "token-from-the-widget",
+    });
+  const answer = (status: number, body: unknown) => vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(body, { status }));
+
+  it("blames the internet only when no answer came back (offline, dropped, or blocked by CORS)", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
+    const result = await send();
+    expect(result).toEqual({ ok: false, failure: { status: 0, error: ORDER_MESSAGES.network, code: "network" } });
+    expect(ORDER_MESSAGES.network).toContain("internet");
+  });
+
+  it("calls a failed security check a security check, never an internet problem", async () => {
+    answer(403, { error: "Security check failed. Please wait for a new check and try again.", code: "turnstile_failed" });
+    const result = await send();
+    expect(result).toEqual({ ok: false, failure: { status: 403, error: ORDER_MESSAGES.checkFailed, code: "turnstile_failed" } });
+    for (const text of [ORDER_MESSAGES.checkFailed, ORDER_MESSAGES.checkPending]) expect(text).not.toMatch(/internet/i);
+  });
+
+  it("shows the server's own message when it refused the order", async () => {
+    answer(409, { error: "This shop is closed right now. Please try again later.", code: "shop_closed" });
+    expect(await send()).toEqual({
+      ok: false,
+      failure: { status: 409, error: "This shop is closed right now. Please try again later.", code: "shop_closed", unavailable: undefined },
+    });
+    answer(502, {});
+    const unknown = await send();
+    expect(unknown.ok === false && unknown.failure.error).toBe(ORDER_MESSAGES.server);
+  });
+
+  it("sends the widget's token with the order", async () => {
+    const fetchMock = answer(201, { order: {}, upi_url: null, whatsapp_url: null });
+    await send();
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).turnstile_token).toBe("token-from-the-widget");
   });
 });
