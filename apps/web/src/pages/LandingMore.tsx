@@ -215,12 +215,12 @@ function Pricing() {
             type="button"
             aria-pressed={period === p}
             onClick={() => setPeriod(p)}
-            className={`flex min-h-11 items-center gap-2 rounded-full px-5 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+            className={`flex min-h-11 items-center gap-2 rounded-full px-3 text-base sm:px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               period === p ? "bg-accent text-white" : "text-gray-800 hover:bg-gray-100"
             }`}
           >
             {p === "monthly" ? "Monthly" : "Yearly"}
-            {p === "yearly" && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-sm font-bold text-accent-dark">2 mahine free</span>}
+            {p === "yearly" && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-sm font-bold whitespace-nowrap text-accent-dark">2 mahine free</span>}
           </button>
         ))}
       </div>
