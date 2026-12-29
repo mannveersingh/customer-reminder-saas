@@ -20,17 +20,18 @@ type Props = {
   tasks: Task[];
   business: Business;
   today: string;
+  incomplete?: boolean; // some lists did not load: never say that everything is done
   onDone: (task: Task) => void;
 };
 
 // The first thing on the dashboard: what to do today, with one main button for each.
-export function Tasks({ tasks, business, today, onDone }: Props) {
+export function Tasks({ tasks, business, today, incomplete = false, onDone }: Props) {
   const [all, setAll] = useState(false);
   const shown = all ? tasks : tasks.slice(0, FIRST);
   return (
     <section className="mb-8">
       <h2 className="mb-3 text-xl font-bold">Aaj ka kaam{tasks.length > 0 ? ` (${tasks.length})` : ""}</h2>
-      {tasks.length === 0 && <EmptyState title="Sab ho gaya! Aaj ka kaam poora." />}
+      {tasks.length === 0 && <EmptyState title={incomplete ? "Yahan abhi kuch nahi hai." : "Sab ho gaya! Aaj ka kaam poora."} hint={incomplete ? "Poori list abhi nahi khuli." : undefined} />}
       <ul className="space-y-3">
         {shown.map((task) => {
           const done = () => onDone(task);

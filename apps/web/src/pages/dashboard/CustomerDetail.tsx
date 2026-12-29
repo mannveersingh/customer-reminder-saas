@@ -9,6 +9,7 @@ import { getCustomer, type CustomerSummary } from "../../lib/customers";
 import { dayOf, dueLabel, formatDay, formatTime, todayIST } from "../../lib/dates";
 import { applyDueChange, openDues } from "../../lib/dues";
 import { customerJobs, type Job } from "../../lib/jobs";
+import { logProblem } from "../../lib/errors";
 import { formatPaise } from "../../lib/money";
 import type { OrderItem } from "../../lib/orders";
 import { supabase } from "../../lib/supabase";
@@ -82,7 +83,7 @@ async function loadCustomerPage(businessId: string, id: string, service: boolean
       .then(must),
     service ? customerAssets(businessId, id) : Promise.resolve([] as Asset[]),
     service ? customerJobs(businessId, id) : Promise.resolve([] as Job[]),
-    supabase.rpc("customer_last_visit", { p_customer_id: id }).then(must),
+    supabase.rpc("customer_last_visit", { p_customer_id: id }).then(({ data, error }) => (error ? (logProblem("customer_last_visit", error), null) : data)), // nice to have
   ]);
   if (!customer) return null;
 

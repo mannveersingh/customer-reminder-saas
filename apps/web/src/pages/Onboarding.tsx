@@ -4,7 +4,7 @@ import { AdminLink } from "../components/AdminLink";
 import { CopyLink, SLUG_TAKEN, SlugField, slugProblem, TypePicker, useSlugCheck } from "../components/BusinessFields";
 import { LoadError, LogoutButton } from "../components/Session";
 import { Alert, Button, buttonClass, Heading, Loading, Screen, TextField } from "../components/ui";
-import { BUSINESS_COLUMNS, hasShop, publicLink, useBusiness, type Business, type BusinessType } from "../lib/business";
+import { hasShop, publicLink, toBusiness, useBusiness, type Business, type BusinessType } from "../lib/business";
 import { dbErrorMessage } from "../lib/errors";
 import { supabase } from "../lib/supabase";
 import { fieldErrors, newBusinessSchema, slugify, type FieldErrors } from "../lib/validation";
@@ -13,7 +13,7 @@ const EMPTY_DRAFT = { name: "", city: "", whatsapp_number: "", upi_id: "", slug:
 type Draft = typeof EMPTY_DRAFT;
 
 export default function Onboarding() {
-  const { userId, status, business, shops, openShop, reload } = useBusiness();
+  const { userId, status, business, shops, problem, openShop, reload } = useBusiness();
   const [params] = useSearchParams();
   const [created, setCreated] = useState<Business | null>(null);
   const [type, setType] = useState<BusinessType | null>(null);
@@ -23,7 +23,7 @@ export default function Onboarding() {
 
   if (created) return <DoneStep business={created} />;
   if (status === "loading") return <Loading />;
-  if (status === "error") return <LoadError onRetry={reload} />;
+  if (status === "error") return <LoadError error={problem} onRetry={reload} />;
   // One shop of their own per login. Someone who works in a shop comes here only by the button.
   const owns = shops.some((s) => s.role === "owner");
   if (business && (owns || !params.has("new"))) return <Navigate to="/dashboard" replace />;
@@ -107,14 +107,14 @@ function DetailsStep({ type, userId, draft, setDraft, onBack, onCreated }: Detai
     const { data, error } = await supabase
       .from("businesses")
       .insert({ owner_id: userId, ...parsed.data })
-      .select(BUSINESS_COLUMNS)
+      .select("*")
       .single();
     setBusy(false);
     if (error) {
       if (error.code === "23505") return setErrors({ slug: SLUG_TAKEN });
       return setFormError(dbErrorMessage(error));
     }
-    onCreated(data as unknown as Business);
+    onCreated(toBusiness(data)!);
   }
 
   return (

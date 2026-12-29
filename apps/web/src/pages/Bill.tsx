@@ -11,11 +11,11 @@ import { formatPhone } from "../lib/validation";
 // /bill/:id: a plain page that prints well on A4 or a small receipt printer.
 export default function Bill() {
   const { id = "" } = useParams();
-  const { status, business, reload } = useBusiness();
+  const { status, business, problem, reload } = useBusiness();
   const page = useLoad(`bill:${business?.id}:${id}`, () => (business ? getOrder(business.id, id) : Promise.resolve(null)));
 
   if (status === "loading" || (page.loading && !page.data)) return <Loading />;
-  if (status === "error" || !business) return <LoadError onRetry={reload} />;
+  if (status === "error" || !business) return <LoadError error={problem} onRetry={reload} />;
   if (page.error) return <PageError message={page.error} onRetry={page.reload} />;
   if (!page.data) return <p className="p-6 text-lg">Ye order nahi mila.</p>;
 

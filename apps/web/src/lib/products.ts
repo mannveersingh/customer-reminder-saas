@@ -18,7 +18,24 @@ export type Product = {
   sort_order: number;
 };
 
-export const PRODUCT_COLUMNS = "id, name, price_paise, mrp_paise, category, food_type, few_left, unit, image_path, reorder_days, is_available, sort_order";
+// "*" and not a list: the first four of these only exist after 0011, and one unknown column fails
+// the whole request.
+export const PRODUCT_COLUMNS = "*";
+const NEW_FIELDS = { mrp_paise: null, category: null, food_type: null, few_left: false };
+const toProduct = (row: object) => ({ ...NEW_FIELDS, ...row }) as Product;
+
+// Saves a product. Before 0011 the new fields can't be saved: without a value they are left out.
+export async function saveProduct(businessId: string, id: string | null, row: Omit<Partial<Product>, "sort_order"> & { sort_order?: number | null }) {
+  const save = (values: object) =>
+    (id
+      ? supabase.from("products").update(values).eq("business_id", businessId).eq("id", id)
+      : supabase.from("products").insert({ business_id: businessId, ...values })
+    ).select(PRODUCT_COLUMNS).single();
+  const { error } = await save(row);
+  const fields = Object.keys(NEW_FIELDS) as (keyof typeof NEW_FIELDS)[];
+  if (error?.code !== "PGRST204" || fields.some((f) => row[f])) return error;
+  return (await save(Object.fromEntries(Object.entries(row).filter(([f]) => !(f in NEW_FIELDS))))).error;
+}
 
 // Same numbers as enforce_plan_limit() in 0001_init.sql. Change both together.
 export { PRODUCT_LIMITS } from "./limits";
@@ -33,7 +50,7 @@ export async function listProducts(businessId: string) {
     .order("sort_order")
     .order("name")
     .limit(1000);
-  return must(result) as Product[];
+  return (must(result) as object[]).map(toProduct);
 }
 
 export async function getProduct(businessId: string, id: string) {
@@ -43,7 +60,8 @@ export async function getProduct(businessId: string, id: string) {
     .eq("business_id", businessId)
     .eq("id", id)
     .maybeSingle();
-  return must(result) as Product | null;
+  const row = must(result) as object | null;
+  return row && toProduct(row);
 }
 
 // The small copy sits next to the photo: <business>/<id>.webp and <business>/<id>-thumb.webp

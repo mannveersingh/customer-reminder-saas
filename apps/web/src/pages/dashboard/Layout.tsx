@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { InstallBanner, UpdateBanner } from "../../components/AppBanners";
 import { Logo } from "../../components/Logo";
-import { LoadError, LogoutButton } from "../../components/Session";
+import { LoadError, LogoutButton, PartWarning } from "../../components/Session";
 import { Alert, buttonClass, Loading } from "../../components/ui";
 import { useBusiness } from "../../lib/business";
 import { dayOf, formatDay } from "../../lib/dates";
@@ -18,13 +18,13 @@ function tabClass(active: boolean) {
 }
 
 export default function DashboardLayout() {
-  const { status, business, role, shops, openShop, reload } = useBusiness();
+  const { status, business, role, shops, problem, openShop, reload } = useBusiness();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   usePageHead(pageTitle(sectionForPath(pathname.replace(/\/+$/, ""))?.label ?? "Dashboard"));
 
   if (status === "loading") return <Loading />;
-  if (status === "error") return <LoadError onRetry={reload} />;
+  if (status === "error") return <LoadError error={problem} onRetry={reload} />;
   if (!business) return <Navigate to="/onboarding" replace />;
 
   const current = sectionForPath(pathname.replace(/\/+$/, ""));
@@ -87,6 +87,7 @@ export default function DashboardLayout() {
         <main className={`mx-auto max-w-2xl px-4 pt-6 pb-28 md:pb-10 ${pathname.startsWith("/dashboard/settings/profile") ? "lg:max-w-6xl" : ""}`}>
           <UpdateBanner />
           {pathname.replace(/\/+$/, "") === "/dashboard" && <InstallBanner />}
+          {problem ? <PartWarning parts="staff ke login aur kuch naye features" error={problem} /> : null}
           {role === "owner" && planExpired(business) && (
             <Alert tone="warning">
               <strong className="block">Plan expire ho gaya, Free limits lagu hain, data safe hai.</strong>

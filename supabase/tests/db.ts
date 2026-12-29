@@ -44,10 +44,11 @@ const SUPABASE = `
   grant all on storage.objects to anon, authenticated, service_role;
 `;
 
-export async function startDatabase(): Promise<PGlite> {
+// `last`: stop after this migration, e.g. "0008", like a project where the newer ones were not run.
+export async function startDatabase(last = "9999"): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(SUPABASE);
-  const files = readdirSync(new URL("migrations/", DIR)).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+  const files = readdirSync(new URL("migrations/", DIR)).filter((f) => /^\d{4}_.*\.sql$/.test(f) && f.slice(0, 4) <= last).sort();
   for (const file of files) await db.exec(readFileSync(new URL(`migrations/${file}`, DIR), "utf8"));
   await db.exec(readFileSync(new URL("seed.sql", DIR), "utf8"));
   return db;

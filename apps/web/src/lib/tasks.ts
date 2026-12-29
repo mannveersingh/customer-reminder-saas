@@ -1,7 +1,7 @@
 import { openDues, type DueItem } from "./dues";
 import { ORDER_COLUMNS, listClaimedPayments, type Order } from "./orders";
 import { supabase } from "./supabase";
-import { must } from "./useLoad";
+import { loadParts, must } from "./useLoad";
 
 // "Aaj ka kaam": everything that waits for the shop today, one list, most urgent first.
 // old_udhaar() and lapsed_customers() are in 0011_shop_insights.sql. Both leave out customers who
@@ -41,17 +41,21 @@ async function newOrders(businessId: string) {
   ) as unknown as Order[];
 }
 
-// The staff role only has orders; the database gives it nothing else.
-export async function loadTasks(businessId: string, today: string, opts: { shop: boolean; manages: boolean }): Promise<TaskData> {
+const LABELS: Record<keyof TaskData, string> = { claims: "payment check", orders: "naye orders", dues: "reminders", udhaar: "purana udhaar", lapsed: "purane customers" };
+
+// The staff role only has orders; the database gives it nothing else. A list that fails is empty
+// and named in `failed`: "Sab ho gaya!" must not show then.
+export async function loadTasks(businessId: string, today: string, opts: { shop: boolean; manages: boolean }) {
   const { shop, manages } = opts;
-  const [claims, orders, dues, udhaar, lapsed] = await Promise.all([
-    shop && manages ? listClaimedPayments(businessId) : [],
-    shop ? newOrders(businessId) : [],
-    manages ? openDues(businessId, { until: today }) : [],
-    manages ? supabase.rpc("old_udhaar", { p_business_id: businessId }).then(must) : [],
-    shop && manages ? supabase.rpc("lapsed_customers", { p_business_id: businessId }).then(must) : [],
-  ]);
-  return { claims, orders, dues, udhaar: udhaar as OldUdhaar[], lapsed: lapsed as Lapsed[] };
+  const { data, failed } = await loadParts<TaskData>({
+    claims: shop && manages ? listClaimedPayments(businessId) : [],
+    orders: shop ? newOrders(businessId) : [],
+    dues: manages ? openDues(businessId, { until: today }) : [],
+    udhaar: manages ? supabase.rpc("old_udhaar", { p_business_id: businessId }).then((r) => must(r) as OldUdhaar[]) : [],
+    lapsed: shop && manages ? supabase.rpc("lapsed_customers", { p_business_id: businessId }).then((r) => must(r) as Lapsed[]) : [],
+  });
+  const tasks: TaskData = { claims: [], orders: [], dues: [], udhaar: [], lapsed: [], ...data };
+  return { tasks, failed: failed.map((f) => ({ part: LABELS[f.part], error: f.error })) };
 }
 
 // Written down as a finished reminder, so the customer isn't asked again too soon and it shows on

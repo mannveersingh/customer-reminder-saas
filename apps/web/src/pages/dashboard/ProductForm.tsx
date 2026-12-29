@@ -7,7 +7,7 @@ import { useCurrentBusiness } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
 import { paiseToInput } from "../../lib/money";
 import { checkPhoto, preparePhoto, type PreparedPhoto } from "../../lib/images";
-import { getProduct, listProducts, photoUrl, PRODUCT_COLUMNS, removePhoto, uploadErrorMessage, uploadPhoto, type Product } from "../../lib/products";
+import { getProduct, listProducts, photoUrl, removePhoto, saveProduct, uploadErrorMessage, uploadPhoto, type Product } from "../../lib/products";
 import { supabase } from "../../lib/supabase";
 import { useLoad } from "../../lib/useLoad";
 import { fieldErrors, productSchema, type FieldErrors } from "../../lib/validation";
@@ -122,10 +122,7 @@ function ProductForm({ product }: { product: Product | null }) {
     }
 
     const row = { ...parsed.data, image_path: imagePath };
-    const query = product
-      ? supabase.from("products").update(row).eq("business_id", business.id).eq("id", product.id)
-      : supabase.from("products").insert({ business_id: business.id, ...row });
-    const { error } = await query.select(PRODUCT_COLUMNS).single();
+    const error = await saveProduct(business.id, product?.id ?? null, row);
     setBusy(false);
 
     if (error) {

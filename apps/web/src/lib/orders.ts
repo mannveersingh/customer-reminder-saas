@@ -25,9 +25,9 @@ export type Order = {
   gateway_payment_id: string | null; // paid online through the shop's Razorpay account
 };
 
-export const ORDER_COLUMNS =
-  "id, created_at, status, payment_status, total_paise, items, customer_id, customer_name, customer_phone, customer_address, " +
-  "customer_email, payment_claim, payment_utr, gateway_payment_id";
+// "*" and not a list: gateway_payment_id only exists after 0009, and one unknown column fails
+// the whole request.
+export const ORDER_COLUMNS = "*";
 
 export const ORDER_STATUSES: { id: OrderStatus; label: string }[] = [
   { id: "new", label: "New" },
