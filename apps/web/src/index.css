@@ -7,3 +7,13 @@
   --color-accent-dark: #166534;
   --color-accent-soft: #f0fdf4;
 }
+
+/* index.html: the "page isn't opening" line appears only after 8 seconds. */
+@keyframes late {
+  from {
+    visibility: hidden;
+  }
+}
+.late {
+  animation: late 8s step-end;
+}

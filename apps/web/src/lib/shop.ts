@@ -78,11 +78,24 @@ export type PlacedOrder = {
   claimed?: boolean; // a UTR was sent from this phone
 };
 
+// The success screen needs all of this. An answer that was cut off on the way, or an old saved
+// one, must never reach it.
+export function isPlacedOrder(value: unknown): value is PlacedOrder {
+  const order = (value as Partial<PlacedOrder> | null)?.order;
+  return (
+    typeof order?.id === "string" &&
+    typeof order.code === "string" &&
+    Number.isInteger(order.total_paise) &&
+    Array.isArray(order.items) &&
+    order.items.every((i) => typeof i?.name === "string" && Number.isInteger(i.qty) && Number.isInteger(i.line_paise))
+  );
+}
+
 // The success screen survives a reload (e.g. after paying in the UPI app) for 3 hours. After
 // sending a UTR: 2 days, so the customer can see the shop's answer and send it again.
 export function savedOrder(slug: string): PlacedOrder | null {
   const saved = read<{ at: number; placed: PlacedOrder } | null>(`shop:${slug}:placed`, null);
-  return saved && Date.now() - saved.at < (saved.placed.claimed ? 48 : 3) * 3_600_000 ? saved.placed : null;
+  return saved && isPlacedOrder(saved.placed) && Date.now() - saved.at < (saved.placed.claimed ? 48 : 3) * 3_600_000 ? saved.placed : null;
 }
 export function saveOrder(slug: string, placed: PlacedOrder | null) {
   write(`shop:${slug}:placed`, placed && { at: Date.now(), placed });
@@ -107,6 +120,8 @@ export const ORDER_MESSAGES = {
   network: "Order could not be sent. Please check your internet and try again.",
   checkFailed: "Security check pass nahi hua. Naya check ho raha hai, ek second ruko, phir Try again dabao.",
   checkPending: "Security check ho raha hai, ek second ruko.",
+  // The order was saved. Trying again sends the same request id, so the same order comes back.
+  cutOff: "Jawab poora nahi aaya. Try again dabao: order do baar nahi banega.",
   server: "Could not place the order. Please try again.",
 };
 
@@ -127,7 +142,10 @@ export async function placeOrder(body: {
       signal: controller.signal,
     });
     const json = (await res.json().catch(() => ({}))) as Partial<PlacedOrder & OrderFailure>;
-    if (res.ok) return { ok: true, placed: json as PlacedOrder };
+    if (res.ok) {
+      if (isPlacedOrder(json)) return { ok: true, placed: json };
+      return { ok: false, failure: { status: res.status, error: ORDER_MESSAGES.cutOff, code: "network" } };
+    }
     if (json.code === "turnstile_failed") {
       return { ok: false, failure: { status: res.status, error: ORDER_MESSAGES.checkFailed, code: json.code } };
     }
@@ -144,6 +162,26 @@ export async function placeOrder(body: {
     // No answer at all: offline, the connection dropped, a 20 second timeout, or the browser
     // blocked the request (for example when the API's ALLOWED_ORIGINS doesn't list this site).
     return { ok: false, failure: { status: 0, error: ORDER_MESSAGES.network, code: "network" } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The order from the link in the customer's email, maybe on another device. Only if it is this
+// shop's order: otherwise a link could show this shop's name with someone else's UPI ID.
+export async function loadPlacedOrder(orderId: string, business: ShopBusiness): Promise<PlacedOrder | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const res = await fetch(`${API_URL}/public/orders/${encodeURIComponent(orderId)}`, { signal: controller.signal });
+    if (res.status === 404) return null;
+    const json: unknown = await res.json();
+    if (!res.ok || !isPlacedOrder(json)) throw new Error("Order not loaded");
+    const { shop } = json as { shop?: { name: string; upi_id: string | null } };
+    if (shop?.name !== business.name || shop.upi_id !== business.upi_id) return null;
+    const hello = encodeURIComponent(`Namaste, mera order #${json.order.code} hai.`);
+    const whatsapp_url = business.whatsapp_number ? `https://wa.me/91${business.whatsapp_number}?text=${hello}` : null;
+    return { order: json.order, upi_url: json.upi_url ?? null, whatsapp_url };
   } finally {
     clearTimeout(timer);
   }

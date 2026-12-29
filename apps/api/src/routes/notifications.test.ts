@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../index";
 import { maskEmail, senderAddress } from "../lib/email";
-import { orderEmail, type EmailOrder } from "../lib/orderEmails";
+import { orderEmail, type EmailKind, type EmailOrder } from "../lib/orderEmails";
 import { EMAILS_PER_BUSINESS_PER_DAY, EMAILS_PER_DAY } from "../lib/notify";
 
 const ORDER_ID = "3f9a2c1b-0000-4000-8000-000000000001";
@@ -124,7 +124,7 @@ describe("emails for a new order", () => {
     for (const text of ["Sharma Kirana", "Atta", "₹250", "Ramesh", "98765 43210", "Lane 2", "Unpaid", `http://localhost:5173/dashboard/orders/${ORDER_ID}`]) {
       expect(owner.subject + owner.textbody).toContain(text);
     }
-    for (const text of ["Dukaan jald confirm karegi", "₹250", "90000 00001", "sharma@okhdfcbank"]) expect(customer.textbody).toContain(text);
+    for (const text of ["Dukaan jald confirm karegi", "₹250", "wa.me/919000000001", "sharma@okhdfcbank"]) expect(customer.textbody).toContain(text);
     expect(customer.textbody).not.toContain("owner@example.com");
     expect(owner.htmlbody).toContain("Atta &#60;5 kg&#62;"); // names can't add HTML
     expect(named("finish_notification").map((c) => c.args.p_sent)).toEqual([true, true]);
@@ -339,5 +339,99 @@ describe("email helpers", () => {
 
   it("asks for no payment on a paid order", () => {
     expect(orderEmail("order_placed_customer", { ...saved, payment_status: "paid" }, null).text).not.toContain("UPI ID");
+  });
+});
+
+describe("email templates", () => {
+  const KINDS: EmailKind[] = ["order_placed_owner", "order_placed_customer", "payment_claimed", "payment_verified", "order_confirmed", "order_delivered", "order_cancelled"];
+  const SITE = "https://linkifykart.com";
+  const render = (kind: EmailKind, order: Partial<EmailOrder> = {}) => orderEmail(kind, { ...saved, ...order }, SITE, "sharma-kirana");
+
+  it.each(KINDS)("%s: brand, shop, items, total and footer, in HTML and in plain text", (kind) => {
+    const { subject, html, text } = render(kind);
+    expect(subject).toContain("Sharma Kirana");
+    for (const part of ["Sharma Kirana", "#3F9A2C", "\u20B9250", "LinkifyKart se bheja gaya", "support@linkifykart.com"]) {
+      expect(html).toContain(part);
+      expect(text).toContain(part);
+    }
+    expect(html).toContain("Customer wapas, baar baar");
+    expect(html).toMatch(/Saaman.*Qty.*Price/);
+    // Only what email apps keep: inline styles, no scripts, no stylesheets, no remote pictures.
+    expect(html).not.toMatch(/<(style|script|link|img|form)\b|\sclass=|undefined|null|NaN/i);
+    expect(text).not.toMatch(/<[a-z]|undefined|null|NaN/);
+  });
+
+  it.each(KINDS)("%s: nothing that people typed can add HTML", (kind) => {
+    const evil = `"><img src=x onerror=alert(1)><a href='https://evil.example'>&`;
+    const { subject, html } = render(kind, {
+      business_name: `Shop\r\nBcc: x@evil.example ${evil}`,
+      customer_name: evil,
+      customer_address: evil,
+      business_upi: evil,
+      code: evil,
+      utr_last4: evil,
+      items: [{ name: evil, unit: evil, qty: 1, price_paise: 100, line_paise: 100 }],
+    });
+    expect(html).not.toMatch(/<img|onerror=alert\(1\)>|href='|href="https:\/\/evil/);
+    expect(html).toContain("&#60;img src=x");
+    expect(subject).not.toMatch(/[\r\n]/); // no extra email headers
+    // Every link goes to our site, WhatsApp or the support address.
+    for (const [, href] of html.matchAll(/href="([^"]*)"/g)) expect(href).toMatch(/^(https:\/\/linkifykart\.com\/|https:\/\/wa\.me\/919000000001\?|mailto:support@linkifykart\.com$)/);
+  });
+
+  it.each([
+    [{}, "Unpaid"],
+    [{ payment_claim: "payment_claimed" }, "Payment claimed"],
+    [{ payment_claim: "verified", payment_status: "paid" }, "Verified"],
+    [{ payment_claim: "rejected" }, "Payment nahi mila"],
+    [{ payment_status: "paid" }, "Paid"],
+    [{ payment_status: "partial" }, "Part paid"],
+  ] as const)("payment badge for %j: %s", (order, label) => {
+    const { html, text } = render("order_confirmed", order);
+    expect(html).toContain(`>${label}</span>`);
+    expect(text).toContain(`Payment: ${label}.`);
+  });
+
+  it("buttons: the dashboard for the owner; pay and WhatsApp for the customer", () => {
+    const owner = render("order_placed_owner").html;
+    expect(owner).toContain(`href="${SITE}/dashboard/orders/${ORDER_ID}"`);
+    expect(owner).toContain("Dashboard mein order dekho");
+    expect(owner).not.toContain("wa.me");
+    const customer = render("order_placed_customer").html;
+    expect(customer).toContain(`href="${SITE}/s/sharma-kirana?order=${ORDER_ID}"`);
+    expect(customer).toContain("UPI se pay karo");
+    expect(customer).toContain("WhatsApp par dukaan se baat karo");
+    expect(customer).not.toContain("/dashboard/");
+  });
+
+  it.each([
+    [{ payment_status: "paid" }],
+    [{ payment_claim: "payment_claimed" }],
+    [{ status: "cancelled" }],
+    [{ business_upi: null }],
+  ] as const)("no pay button when there is nothing to pay: %j", (order) => {
+    expect(render("order_placed_customer", order).html).not.toContain("UPI se pay karo");
+  });
+});
+
+describe("the order page from the email's pay button", () => {
+  it("gets the order and the UPI link, and no personal data", async () => {
+    const { named } = fake({ order: { utr_last4: "8901" } });
+    const { res } = await send("GET", `/public/orders/${ORDER_ID}`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(JSON.parse(body)).toEqual({
+      order: { id: ORDER_ID, code: "3F9A2C", total_paise: 25000, items: saved.items, created_at: saved.created_at },
+      upi_url: "upi://pay?pa=sharma@okhdfcbank&pn=Sharma%20Kirana&am=250.00&cu=INR&tn=Order%203F9A2C",
+      shop: { name: "Sharma Kirana", upi_id: "sharma@okhdfcbank" },
+    });
+    for (const secret of ["Ramesh", "9876543210", "Lane 2", "example.com", "8901"]) expect(body).not.toContain(secret);
+    expect(named("order_for_email")).toHaveLength(1);
+  });
+
+  it("is a 404 for an unknown order", async () => {
+    fake({ order: null });
+    expect((await send("GET", `/public/orders/${ORDER_ID}`)).res.status).toBe(404);
+    expect((await send("GET", "/public/orders/not-an-id")).res.status).toBe(404);
   });
 });

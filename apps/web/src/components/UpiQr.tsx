@@ -1,7 +1,8 @@
 import { encode } from "uqr";
 
 // QR code for the UPI payment link, drawn as one SVG path (no images, no scripts).
-// Loaded only where a QR is shown: the order success screen and the Plans page.
+// Part of the main app file on purpose: as a separate download, one failed request took the
+// whole order success screen away.
 export default function UpiQr({ value }: { value: string }) {
   const { data, size } = encode(value, { border: 2 });
   let path = "";

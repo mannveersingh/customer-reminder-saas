@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { CopyLink, PlanInfo } from "../../components/BusinessFields";
+import UpiQr from "../../components/UpiQr";
 import { Alert, Badge, Button, buttonClass, Card, Heading, Loading, TextField } from "../../components/ui";
 import { PLATFORM_UPI_ID } from "../../config";
 import { effectivePlan, useCurrentBusiness, type Plan } from "../../lib/business";
@@ -24,7 +25,6 @@ import { SECTIONS } from "../../lib/sections";
 import { useLoad } from "../../lib/useLoad";
 import { utrSchema } from "../../lib/validation";
 
-const UpiQr = lazy(() => import("../../components/UpiQr"));
 
 export default function Plans() {
   const { business } = useCurrentBusiness();
@@ -196,9 +196,7 @@ function Upgrade({ pending, defaultPlan, onSent }: UpgradeProps) {
         Pay {formatPaise(amount)} via UPI
       </a>
       <div className="mb-3 flex flex-col items-center rounded-2xl border border-gray-200 p-4">
-        <Suspense fallback={<div className="aspect-square w-56 max-w-full" />}>
-          <UpiQr value={platformUpiLink(plan, period, business.slug)} />
-        </Suspense>
+        <UpiQr value={platformUpiLink(plan, period, business.slug)} />
         <p className="mt-2 text-sm text-gray-600">Or scan with any UPI app, or pay to this UPI ID:</p>
       </div>
       <CopyLink url={PLATFORM_UPI_ID} what="UPI ID" />

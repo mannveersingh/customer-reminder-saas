@@ -91,6 +91,18 @@ export async function listOrders(businessId: string, status: OrderStatus | "all"
   return { rows: must(result) as unknown as Order[], total: result.count ?? 0 };
 }
 
+// UPI payments that wait for the owner's check, oldest first, whatever the order's status.
+export async function listClaimedPayments(businessId: string) {
+  const result = await supabase
+    .from("orders")
+    .select(ORDER_COLUMNS)
+    .eq("business_id", businessId)
+    .eq("payment_claim", "payment_claimed")
+    .order("created_at", { ascending: true })
+    .limit(50);
+  return must(result) as unknown as Order[];
+}
+
 // Orders since the 1st of this month in India time (what the free plan counts).
 export async function ordersThisMonth(businessId: string, today: string) {
   const result = await supabase

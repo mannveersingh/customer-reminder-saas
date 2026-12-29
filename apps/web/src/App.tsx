@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes, useLocation, useNavigationType } from "react-router-dom";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Loading } from "./components/ui";
 import Landing from "./pages/Landing";
 import Privacy from "./pages/Privacy";
@@ -23,7 +24,7 @@ function ScrollToTop() {
 
 export default function App() {
   return (
-    <>
+    <ErrorBoundary>
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<Landing />} />
@@ -38,6 +39,6 @@ export default function App() {
           }
         />
       </Routes>
-    </>
+    </ErrorBoundary>
   );
 }

@@ -132,7 +132,7 @@ describe("UPI payment check", () => {
   });
 
   it("keeps the order page longer once a UTR was sent", () => {
-    const placed = { order: { id: "1" } } as PlacedOrder;
+    const placed: PlacedOrder = { order: { id: "1", code: "1", total_paise: 100, items: [], created_at: "" }, upi_url: null, whatsapp_url: null };
     const later = Date.now() + 5 * 3_600_000;
     saveOrder("a", placed);
     saveOrder("b", { ...placed, claimed: true });

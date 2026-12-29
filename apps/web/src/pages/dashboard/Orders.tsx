@@ -7,6 +7,7 @@ import { effectivePlan, publicLink, useCurrentBusiness } from "../../lib/busines
 import { formatTime, todayIST } from "../../lib/dates";
 import { formatPaise } from "../../lib/money";
 import {
+  listClaimedPayments,
   listOrders,
   ORDER_LIMITS,
   ORDER_STATUSES,
@@ -17,6 +18,7 @@ import {
 } from "../../lib/orders";
 import { SECTIONS } from "../../lib/sections";
 import { useLoad } from "../../lib/useLoad";
+import { formatPhone } from "../../lib/validation";
 
 const PAGE = 30;
 const FILTERS: { id: OrderStatus | "all"; label: string }[] = [{ id: "all", label: "All" }, ...ORDER_STATUSES];
@@ -32,6 +34,8 @@ export default function Orders() {
   const status = (FILTERS.find((f) => f.id === params.get("status"))?.id ?? "all") as OrderStatus | "all";
   const [limit, setLimit] = useState(PAGE);
   const list = useLoad(`orders:${business.id}:${status}:${limit}`, () => listOrders(business.id, status, limit));
+
+  const claims = useLoad(`claims:${business.id}`, () => listClaimedPayments(business.id));
 
   const monthLimit = ORDER_LIMITS[effectivePlan(business)];
   const today = todayIST();
@@ -57,6 +61,40 @@ export default function Orders() {
             This month: {month.data} of {monthLimit} online orders on your plan
           </p>
         )
+      )}
+
+      {claims.error && <PageError message={claims.error} onRetry={claims.reload} />}
+      {claims.data && claims.data.length > 0 && (
+        <section className="mb-6 rounded-2xl border-2 border-amber-300 p-4">
+          <h2 className="text-lg font-bold">Payment check karo ({claims.data.length})</h2>
+          <p className="mt-1 mb-3 text-sm text-gray-700">
+            In customers ne kaha hai ki UPI se pay kar diya. Paisa seedha aapke UPI ID par aata hai, isliye app khud check nahi kar
+            sakta: apne bank ya UPI app mein UTR aur amount dekho. Auto-verify tab aayega jab aap apna payment gateway jod paoge
+            (agla phase).
+          </p>
+          <ul className="space-y-4">
+            {claims.data.map((o) => (
+              <li key={o.id}>
+                <Link to={`/dashboard/orders/${o.id}`} className="mb-2 flex min-h-11 items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate text-lg font-semibold">{o.customer_name}</span>
+                    <span className="block text-sm text-gray-600">
+                      #{orderCode(o.id)} · +91 {formatPhone(o.customer_phone)} · {formatTime(o.created_at)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-lg font-bold">{formatPaise(o.total_paise)}</span>
+                </Link>
+                <PaymentReview
+                  order={o}
+                  onDone={() => {
+                    claims.reload();
+                    list.reload();
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by status">
@@ -110,11 +148,6 @@ export default function Orders() {
                     <Badge tone={paymentBadge(o).tone}>{paymentBadge(o).text}</Badge>
                   </span>
                 </Link>
-                {o.payment_claim === "payment_claimed" && (
-                  <div className="px-4 pb-4">
-                    <PaymentReview order={o} onDone={list.reload} />
-                  </div>
-                )}
               </li>
             ))}
           </ul>

@@ -80,8 +80,7 @@ export default defineConfig({
               priority: 20,
             },
             // Supabase, Zod and the rest: only the signed-in app loads these.
-            // uqr (QR codes) stays out, so it loads only where a QR is shown.
-            { name: "vendor", test: /node_modules[\\/](?!uqr[\\/])/, priority: 10 },
+            { name: "vendor", test: /node_modules[\\/]/, priority: 10 },
           ],
         },
       },

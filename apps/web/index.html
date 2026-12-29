@@ -17,7 +17,13 @@
     <meta name="twitter:card" content="summary" />
   </head>
   <body class="bg-white text-gray-900 antialiased">
-    <div id="root"></div>
+    <!-- Shown until the app starts, so a slow or failed download is never a blank page. -->
+    <div id="root">
+      <p class="p-10 text-center text-lg text-gray-600">Loading…</p>
+      <p class="late px-4 text-center text-lg text-gray-600">
+        Page nahi khul raha? Internet check karo aur <a href="" class="font-semibold text-accent underline">phir try karo</a>.
+      </p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

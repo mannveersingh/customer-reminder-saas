@@ -33,7 +33,7 @@ ownerOrders.post(
 
     const kinds = (o: EmailOrder): EmailKind[] =>
       event === "status" ? STATUS_EMAILS[o.status] : o.payment_claim === "verified" ? ["payment_verified"] : [];
-    inBackground(c, notify(c.env, id.data, kinds, user));
+    inBackground(c, notify(c.env, id.data, kinds, { owner: user }));
     return c.json({ ok: true }, 202);
   },
 );

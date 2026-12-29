@@ -8,6 +8,7 @@ import { parseJson } from "../lib/validate";
 import { callFunction, type DbError } from "../lib/supabase";
 import { oneLine, PERSON_NAME } from "../lib/text";
 import { verifyTurnstile } from "../lib/turnstile";
+import type { EmailOrder } from "../lib/orderEmails";
 import { upiLink, whatsappLink, type PlacedOrder } from "../lib/orderText";
 import { clientIp, createLimiter } from "../middleware/rateLimit";
 import type { AppEnv } from "../types";
@@ -128,7 +129,7 @@ publicOrders.post(
     }
 
     log("order_created", { order: data.code, lines: data.items.length });
-    inBackground(c, notify(c.env, data.order_id, () => ["order_placed_owner", "order_placed_customer"]));
+    inBackground(c, notify(c.env, data.order_id, () => ["order_placed_owner", "order_placed_customer"], { slug: input.slug }));
     return c.json(
       {
         order: {
@@ -195,4 +196,20 @@ publicOrders.get("/:id/payment", async (c) => {
   if (result?.error) return c.json({ error: "Could not check the payment. Please try again." }, 502);
   if (!result?.data) return c.json({ error: DB_ERRORS.order_not_found.error, code: "order_not_found" }, 404);
   return c.json({ payment: result.data });
+});
+
+// The order page opened from the customer's email, maybe on another device. Only what that page
+// shows: no name, phone, address, email or UTR. The shop page compares `shop` with the shop it
+// has open, so a link can't show one shop's name with another shop's UPI ID.
+publicOrders.get("/:id", async (c) => {
+  const id = z.uuid().safeParse(c.req.param("id"));
+  const result = id.success ? await callFunction<EmailOrder | null>(c.env, "order_for_email", { p_order_id: id.data, p_owner: null }) : null;
+  if (result?.error) return c.json({ error: "Order nahi khula. Phir try karo." }, 502);
+  const o = result?.data;
+  if (!o) return c.json({ error: DB_ERRORS.order_not_found.error, code: "order_not_found" }, 404);
+  return c.json({
+    order: { id: o.order_id, code: o.code, total_paise: o.total_paise, items: o.items, created_at: o.created_at },
+    upi_url: upiLink(o),
+    shop: { name: o.business_name, upi_id: o.business_upi },
+  });
 });

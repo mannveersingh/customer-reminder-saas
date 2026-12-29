@@ -87,7 +87,11 @@ function TurnstileWidget({ control, onChange }: { control: RefObject<WidgetContr
       cancelled = true;
       clearTimeout(timer);
       control.current = null;
-      if (api && widgetId) api.remove(widgetId);
+      try {
+        if (api && widgetId) api.remove(widgetId);
+      } catch {
+        // Cloudflare's script failed while closing the check: the order is already placed, so go on
+      }
     };
   }, [control, onChange]);
 

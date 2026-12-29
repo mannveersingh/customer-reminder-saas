@@ -1,14 +1,17 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { CopyLink } from "../components/BusinessFields";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { useCaptcha } from "../components/Turnstile";
 import { Alert, Badge, Button, buttonClass, Card, EmptyState, Loading, PageError, TextArea, TextField } from "../components/ui";
+import UpiQr from "../components/UpiQr";
 import { APP_NAME } from "../config";
 import { formatPaise } from "../lib/money";
 import { photoUrl } from "../lib/products";
 import {
   forgetRequest,
   loadPaymentState,
+  loadPlacedOrder,
   loadShop,
   ORDER_MESSAGES,
   placeOrder,
@@ -32,7 +35,6 @@ import {
 import { useLoad } from "../lib/useLoad";
 import { fieldErrors, orderCustomerSchema, orderUtrSchema, type FieldErrors } from "../lib/validation";
 
-const UpiQr = lazy(() => import("../components/UpiQr"));
 const MAX_QTY = 99;
 
 // /s/:slug, open to everyone. Customers browse, fill a cart and order.
@@ -109,9 +111,38 @@ function Shop({ business, products, reload }: ShopProps) {
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((sum, l) => sum + l.product.price_paise * l.qty, 0);
 
+  // The pay button in the customer's email: /s/<shop>?order=<id>.
+  const linked = params.get("order");
+  const [linkProblem, setLinkProblem] = useState(false);
+  const opening = linked !== null && placed?.order.id !== linked;
+  function openLinked(id: string) {
+    setLinkProblem(false);
+    return loadPlacedOrder(id, business).then(
+      (found) => {
+        if (found) {
+          saveOrder(slug, found);
+          setPlaced(found);
+        } else setNotice("Ye order nahi mila. Link check karo ya dukaan se baat karo.");
+        setParams({}, { replace: true });
+      },
+      () => setLinkProblem(true),
+    );
+  }
+  useEffect(() => {
+    if (opening) void openLinked(linked);
+  }, [linked]); // once per link
+
+  if (opening) {
+    return (
+      <Frame business={business}>
+        {linkProblem ? <PageError message="Order nahi khula. Internet check karo aur phir try karo." onRetry={() => void openLinked(linked)} /> : <Loading />}
+      </Frame>
+    );
+  }
+
   if (placed) {
     return (
-      <Done
+      <OrderPlaced
         business={business}
         placed={placed}
         onDone={() => {
@@ -388,49 +419,98 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
   );
 }
 
-function Done({ business, placed, onDone }: { business: ShopBusiness; placed: PlacedOrder; onDone: () => void }) {
-  const { order, upi_url, whatsapp_url } = placed;
+type OrderPlacedProps = { business: ShopBusiness; placed: PlacedOrder; onDone: () => void };
+
+// The success screen. If a part of it fails, a simpler one with the same facts takes over.
+export function OrderPlaced(props: OrderPlacedProps) {
+  return (
+    <ErrorBoundary fallback={<OrderPlacedSimple {...props} />}>
+      <OrderPlacedFull {...props} />
+    </ErrorBoundary>
+  );
+}
+
+function OrderPlacedTop({ placed }: { placed: PlacedOrder }) {
+  return (
+    <div className="mb-5 text-center">
+      <p aria-hidden="true" className="mx-auto mb-2 flex h-16 w-16 items-center justify-center rounded-full bg-accent-soft text-4xl text-accent">
+        ✓
+      </p>
+      <h2 className="text-2xl font-bold">Order bhej diya!</h2>
+      <p className="mt-1 text-lg">
+        Order #{placed.order.code} · <strong>{formatPaise(placed.order.total_paise)}</strong>
+      </p>
+      <p className="mt-1 text-sm text-gray-600">Dukaan aapka order confirm karegi.</p>
+    </div>
+  );
+}
+
+function OrderPlacedLinks({ placed, onDone }: OrderPlacedProps) {
+  return (
+    <div className="mt-5 space-y-3">
+      {placed.whatsapp_url && (
+        <a href={placed.whatsapp_url} target="_blank" rel="noopener noreferrer" className={buttonClass(placed.upi_url ? "secondary" : "primary")}>
+          WhatsApp par dukaan ko bhejo
+        </a>
+      )}
+      <Button variant="secondary" onClick={onDone}>
+        Kuch aur order karo
+      </Button>
+    </div>
+  );
+}
+
+export function OrderPlacedSimple(props: OrderPlacedProps) {
+  const { business, placed } = props;
   return (
     <Frame business={business}>
-      <div className="mb-5 text-center">
-        <p aria-hidden="true" className="mx-auto mb-2 flex h-16 w-16 items-center justify-center rounded-full bg-accent-soft text-4xl text-accent">
-          ✓
-        </p>
-        <h2 className="text-2xl font-bold">Order bhej diya!</h2>
-        <p className="mt-1 text-lg">
-          Order #{order.code} · <strong>{formatPaise(order.total_paise)}</strong>
-        </p>
-        <p className="mt-1 text-sm text-gray-600">The shop will confirm your order.</p>
-      </div>
-
-      <Card title="Your order">
-        <ul className="space-y-1 text-base">
-          {order.items.map((item, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <span>
-                {item.name} × {item.qty}
-              </span>
-              <span>{formatPaise(item.line_paise)}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 flex justify-between border-t border-gray-200 pt-2 text-lg font-bold">
-          <span>Total</span>
-          <span>{formatPaise(order.total_paise)}</span>
-        </p>
-      </Card>
-
-      <div className="space-y-3">
-        {upi_url && <UpiPayment business={business} placed={placed} upiUrl={upi_url} />}
-        {whatsapp_url && (
-          <a href={whatsapp_url} target="_blank" rel="noopener noreferrer" className={buttonClass(upi_url ? "secondary" : "primary")}>
-            WhatsApp par order bhejein
-          </a>
+      <OrderPlacedTop placed={placed} />
+      <Alert tone="warning">
+        Page ka kuch hissa nahi khula, par aapka order ho gaya hai. Dobara order mat karo. Payment page ke liye page reload karo.
+        {placed.upi_url && business.upi_id && (
+          <>
+            {" "}
+            Dukaan ki UPI ID: <strong className="break-all select-all">{business.upi_id}</strong>
+          </>
         )}
-        <Button variant="secondary" onClick={onDone}>
-          Order something else
-        </Button>
+      </Alert>
+      <Button onClick={() => window.location.reload()}>Page reload karo</Button>
+      <OrderPlacedLinks {...props} />
+    </Frame>
+  );
+}
+
+function OrderPlacedFull(props: OrderPlacedProps) {
+  const { business, placed } = props;
+  const { order, upi_url } = placed;
+  return (
+    <Frame business={business}>
+      <OrderPlacedTop placed={placed} />
+      {upi_url ? (
+        <UpiPayment business={business} placed={placed} upiUrl={upi_url} />
+      ) : (
+        <Alert>Is dukaan ne online payment ke liye UPI ID nahi di hai. Payment ke liye dukaan se baat karo.</Alert>
+      )}
+
+      <div className="mt-6">
+        <Card title="Aapka order">
+          <ul className="space-y-1 text-base">
+            {order.items.map((item, i) => (
+              <li key={i} className="flex justify-between gap-3">
+                <span className="min-w-0 break-words">
+                  {item.name} × {item.qty}
+                </span>
+                <span>{formatPaise(item.line_paise)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 flex justify-between border-t border-gray-200 pt-2 text-lg font-bold">
+            <span>Total</span>
+            <span>{formatPaise(order.total_paise)}</span>
+          </p>
+        </Card>
       </div>
+      <OrderPlacedLinks {...props} />
     </Frame>
   );
 }
@@ -490,7 +570,8 @@ function UpiPayment({ business, placed, upiUrl }: { business: ShopBusiness; plac
   if (state === "payment_claimed") {
     return (
       <Alert>
-        <strong>UTR bhej diya.</strong> Dukaan apne bank ya UPI app mein check karke payment confirm karegi.
+        <strong className="block">Payment claimed — dukaan check karke confirm karegi.</strong>
+        UTR dukaan ko bhej diya. Dukaan apne bank ya UPI app mein dekhegi; tab tak kuch aur nahi karna.
         {error && <span className="mt-2 block text-red-700">{error}</span>}
         <Button variant="secondary" size="sm" className="mt-3" onClick={onCheck} disabled={busy}>
           {busy ? "Dekh rahe hain…" : "Payment status dekho"}
@@ -504,17 +585,23 @@ function UpiPayment({ business, placed, upiUrl }: { business: ShopBusiness; plac
       {state === "rejected" && (
         <Alert tone="error">Dukaan ko ye payment nahi mila. UPI app mein UTR dekho aur sahi UTR phir se daalo, ya dukaan se baat karo.</Alert>
       )}
-      <a href={upiUrl} className={buttonClass()}>
-        Pay {formatPaise(total_paise)} via UPI
-      </a>
-      <div className="flex flex-col items-center rounded-2xl border border-gray-200 p-4">
-        <Suspense fallback={<div className="h-56 w-56" />}>
-          <UpiQr value={upiUrl} />
-        </Suspense>
-        <p className="mt-2 text-sm text-gray-600">Ya kisi bhi UPI app se scan karo, ya is UPI ID par bhejo:</p>
-      </div>
-      {business.upi_id && <CopyLink url={business.upi_id} what="UPI ID" />}
-      <form onSubmit={onSubmit} noValidate className="rounded-2xl border border-gray-200 p-4">
+      <section className="mb-4 rounded-2xl border-2 border-accent p-4">
+        <h3 className="text-center text-xl font-bold">Pay via UPI: {formatPaise(total_paise)}</h3>
+        <p className="mt-1 mb-4 text-center text-sm text-gray-600">Paisa seedha dukaan ke UPI mein jaata hai.</p>
+        <a href={upiUrl} className={buttonClass()}>
+          UPI app se pay karo
+        </a>
+        <div className="mt-4 mb-3 flex flex-col items-center">
+          {/* Without the QR code, the button and the UPI ID still work. */}
+          <ErrorBoundary fallback={null}>
+            <UpiQr value={upiUrl} />
+          </ErrorBoundary>
+          <p className="mt-2 text-center text-sm text-gray-600">Ya kisi bhi UPI app se ye QR scan karo, ya is UPI ID par bhejo:</p>
+        </div>
+        {business.upi_id && <CopyLink url={business.upi_id} what="UPI ID" />}
+      </section>
+      <form onSubmit={onSubmit} noValidate className="rounded-2xl border-2 border-accent p-4">
+        <h3 className="mb-3 text-lg font-bold">Pay kar diya? UTR yahan daalo</h3>
         <TextField
           label="UTR / transaction ID daalo"
           autoComplete="off"
@@ -526,7 +613,7 @@ function UpiPayment({ business, placed, upiUrl }: { business: ShopBusiness; plac
             setUtr(e.target.value);
             setError("");
           }}
-          hint="Payment ke baad UPI app mein 12 digit ka UTR / Ref No. milega. Dukaan ise dekh kar payment confirm karegi."
+          hint="Payment ke baad UPI app mein 12 digit ka UTR / Ref No. milega. Payment apne aap verify nahi hota: dukaan ise dekh kar confirm karegi."
           error={error}
         />
         <Button type="submit" disabled={busy}>

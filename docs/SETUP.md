@@ -89,11 +89,11 @@ With the test site key, login and signup also send a test token. That's fine whi
 ### Shop orders: UPI payment check
 A UPI QR sends money straight to the shop's account, so the app **can't know** whether it arrived. Nothing is ever marked verified automatically:
 
-1. After ordering, the customer pays with the QR or UPI ID and enters the UTR. The order shows **Payment check karo**, and the owner gets an email.
+1. After ordering, the customer pays with the UPI button, QR or UPI ID and enters the UTR on the same screen. The payment appears under **Payment check karo** at the top of **Orders**, and the owner gets an email. The pay button in the customer's email opens the same screen (`/s/<shop>?order=<order id>`), because Gmail removes `upi://` links.
 2. The owner looks for that UTR and amount in their bank or UPI app, then presses **Verify** or **Reject** in **Orders**.
 3. Verify records the payment (udhaar stays right). Reject lets the customer enter a UTR again. One UTR can be used for only one order of a business.
 
-Later: a payment gateway such as Razorpay can verify by itself. Its webhook tells the Worker about each payment, and the Worker would check the webhook's signature and set the order to verified. Until then, the shop checks by hand.
+Money never passes through LinkifyKart. Next phase: the shop connects its own payment gateway, such as Razorpay, which can verify by itself. Its webhook tells the Worker about each payment, and the Worker would check the webhook's signature and set the order to verified. Until then, the shop checks by hand.
 
 ### Landing page and legal pages
 - The landing page (`/`), `/privacy` and `/terms` load without Supabase code, so they open fast. The page title, description and link-preview tags are written into `index.html` at build time from `APP_NAME`, `APP_TAGLINE` and `APP_DESCRIPTION` in `apps/web/src/config.ts`.
