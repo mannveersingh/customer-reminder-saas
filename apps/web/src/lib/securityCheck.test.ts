@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CheckNotice } from "../components/Turnstile";
-import { createSecurityCheck, TRY_MS } from "./securityCheck";
+import { createSecurityCheck, FIRST_TRY_MS, RETRY_MS } from "./securityCheck";
 import type { TurnstileApi } from "./turnstileScript";
 
 type Options = Record<string, (value?: unknown) => unknown>;
@@ -46,13 +46,13 @@ describe("security check", () => {
     expect(await b).toBe("t2");
   });
 
-  it("stuck: one silent retry after 8 seconds, then failed, and no token is given out", async () => {
+  it("stuck: one silent retry after 15 seconds, then failed, and no token is given out", async () => {
     const check = make();
     const taken = check.take();
-    await vi.advanceTimersByTimeAsync(TRY_MS + 500);
+    await vi.advanceTimersByTimeAsync(FIRST_TRY_MS + 500);
     expect(check.state().status).toBe("checking");
     expect(api.reset).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(TRY_MS);
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
     expect(check.state()).toMatchObject({ status: "failed", code: "timeout" });
     expect(await taken).toBeNull();
     await vi.advanceTimersByTimeAsync(120_000);
@@ -62,7 +62,7 @@ describe("security check", () => {
   it("a slow second try that still finishes clears the message", async () => {
     const check = make();
     check.start();
-    await vi.advanceTimersByTimeAsync(2 * TRY_MS + 500);
+    await vi.advanceTimersByTimeAsync(FIRST_TRY_MS + 500 + RETRY_MS);
     expect(check.state().status).toBe("failed");
     o.callback("late");
     expect(check.state()).toMatchObject({ status: "ready", told: true }); // so the visitor knows to send again
@@ -90,7 +90,7 @@ describe("security check", () => {
     let late!: (a: TurnstileApi) => void;
     const check = make((again) => (calls.push(again), again ? Promise.resolve(api) : new Promise((r) => (late = r))));
     check.start();
-    await vi.advanceTimersByTimeAsync(TRY_MS + 500);
+    await vi.advanceTimersByTimeAsync(FIRST_TRY_MS + 500);
     late(api);
     await flush();
     expect(calls).toEqual([false, true]);
@@ -150,7 +150,9 @@ describe("what the visitor sees", () => {
     const failed = html({ status: "failed", code: "300010", interactive: false, told: true });
     expect(failed.match(/<button/g)).toHaveLength(1);
     expect(failed).toContain("Code 300010");
-    expect(failed).not.toMatch(/tick/);
+    expect(failed).not.toMatch(/tick|wa\.me/);
+    const withWhatsapp = renderToStaticMarkup(createElement(CheckNotice, { state: { status: "failed", interactive: false, told: true }, onRetry: () => {}, whatsapp: "https://wa.me/919000000001?text=x" }));
+    expect(withWhatsapp).toContain('href="https://wa.me/919000000001?text=x"');
     expect(html({ status: "checking", interactive: false, told: true })).toContain("ho raha hai");
     expect(html({ status: "ready", interactive: false, told: true })).toContain("ho gaya");
   });

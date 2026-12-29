@@ -9,7 +9,10 @@ import { loadTurnstile, SITE_KEY, type TurnstileApi } from "./turnstileScript";
 // told: the visitor has seen the failure, so also tell them how it goes on, until a token is used.
 export type CheckState = { status: "idle" | "checking" | "ready" | "failed"; code?: string; interactive: boolean; told: boolean };
 
-export const TRY_MS = 8_000; // how long one try may take
+// How long a try may take. The first runs while the visitor fills in the form, and a good check on
+// a slow connection can need 8 seconds or more: cutting it off starts the download all over.
+export const FIRST_TRY_MS = 15_000;
+export const RETRY_MS = 8_000;
 const RETRY_PAUSE_MS = 500;
 const TOKEN_MS = 270_000; // Cloudflare's tokens last 300 seconds
 
@@ -46,7 +49,7 @@ export function createSecurityCheck({ sitekey, load, makeBox, onVisible }: Deps)
 
   function limit() {
     clearTimeout(timer);
-    timer = setTimeout(() => problem("timeout"), TRY_MS);
+    timer = setTimeout(() => problem("timeout"), retried ? RETRY_MS : FIRST_TRY_MS);
   }
 
   // The first problem starts one more try by itself; the second is shown to the visitor.

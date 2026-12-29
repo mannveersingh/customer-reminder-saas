@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { securityCheck, type CheckState } from "../lib/securityCheck";
 import { SITE_KEY } from "../lib/turnstileScript";
-import { Alert } from "./ui";
+import { Alert, buttonClass } from "./ui";
 
 // Without a site key the forms work in local dev (npm run dev:web), never in a production build.
 const DEV_WITHOUT_KEY = !SITE_KEY && import.meta.env.DEV;
@@ -10,7 +10,8 @@ const subscribe = (changed: () => void) => (SITE_KEY ? securityCheck.open(change
 
 // What the visitor sees of the check: nothing while it runs, one message if it failed twice, and
 // after that how it goes on.
-export function CheckNotice({ state, onRetry }: { state: CheckState; onRetry: () => void }) {
+// `whatsapp`: a link that sends the order to the shop as a message instead. It creates no order here.
+export function CheckNotice({ state, onRetry, whatsapp }: { state: CheckState; onRetry: () => void; whatsapp?: string | null }) {
   if (state.interactive) {
     return (
       <p role="status" className="mb-5 text-base font-medium text-amber-900">
@@ -33,6 +34,11 @@ export function CheckNotice({ state, onRetry }: { state: CheckState; onRetry: ()
       <button type="button" onClick={onRetry} className="mt-2 min-h-11 font-semibold text-accent underline">
         Security check phir try karo
       </button>
+      {whatsapp && (
+        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "mt-2")}>
+          WhatsApp par order bhejo
+        </a>
+      )}
     </div>
   );
 }
@@ -40,7 +46,7 @@ export function CheckNotice({ state, onRetry }: { state: CheckState; onRetry: ()
 // Turnstile for a form. The submit button stays on: getToken() waits for the check, which has
 // been running since the page opened. `checkedBy` is who checks the token: Supabase (login,
 // signup) can be told not to check it in dev; our Worker (shop orders) always checks it.
-export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase") {
+export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase", whatsapp?: string | null) {
   const state = useSyncExternalStore(subscribe, securityCheck.state, securityCheck.state);
   const open = useRef(false);
   useEffect(() => {
@@ -51,7 +57,7 @@ export function useCaptcha(checkedBy: "supabase" | "worker" = "supabase") {
   let widget: ReactNode = null;
   let blocker: string | null = null; // the form can't work at all: a setup mistake
   if (SITE_KEY) {
-    widget = <CheckNotice state={state} onRetry={securityCheck.start} />;
+    widget = <CheckNotice state={state} onRetry={securityCheck.start} whatsapp={whatsapp} />;
   } else if (DEV_WITHOUT_KEY && checkedBy === "worker") {
     blocker = "Orders need a Turnstile token even locally. Set VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA (Cloudflare's test key) in apps/web/.env.local.";
     widget = (

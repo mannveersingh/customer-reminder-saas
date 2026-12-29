@@ -288,8 +288,9 @@ type CheckoutProps = {
 };
 
 function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavailable, reload }: CheckoutProps) {
-  const captcha = useCaptcha("worker");
   const [buyer, setBuyer] = useState<Buyer>(() => savedBuyer());
+  const whatsapp = whatsappFallback(business, lines, buyer);
+  const captcha = useCaptcha("worker", whatsapp);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<OrderFailure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -334,7 +335,7 @@ function Checkout({ business, lines, total, setQty, onBack, onPlaced, onUnavaila
   }
 
   const limitReached = failure?.code === "order_limit_reached";
-  const fallback = limitReached ? whatsappFallback(business, lines, buyer) : null;
+  const fallback = limitReached ? whatsapp : null;
   const canRetry = failure && !limitReached && failure.code !== "shop_closed";
 
   return (
