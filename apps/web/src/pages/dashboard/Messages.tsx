@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { MessagePreview } from "../../components/ReminderButton";
 import { useToast } from "../../components/Toast";
 import { Alert, Button, Heading, TextArea } from "../../components/ui";
-import { hasService, hasShop, publicLink, updateBusiness, useCurrentBusiness } from "../../lib/business";
+import { hasService, hasShop, shopLink, updateBusiness, useCurrentBusiness } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
 import { STOP } from "../../lib/reminders";
 import { EXAMPLE, renderTemplate, TEMPLATE_IDS, TEMPLATES, templateSchema, templateText, VARIABLES, type SavedTemplates, type TemplateId } from "../../lib/templates";
@@ -39,7 +39,7 @@ function TemplateEditor({ id }: { id: TemplateId }) {
 
   const parsed = templateSchema(id).safeParse(text);
   const problem = parsed.success ? "" : parsed.error.issues[0].message;
-  const example = { ...EXAMPLE, shop: business.name, upi: business.upi_id, link: publicLink(business.slug), ...(id === "payment" && { item: "Udhaar" }) };
+  const example = { ...EXAMPLE, shop: business.name, upi: business.upi_id, link: shopLink(business), ...(id === "payment" && { item: "Udhaar" }) };
   const preview = renderTemplate(text, example) + (id === "order" || id === "paid" ? "" : `\n\n${STOP}`);
 
   // Puts {name} where the cursor is.

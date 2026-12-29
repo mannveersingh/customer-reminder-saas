@@ -10,7 +10,7 @@ All services below have free tiers. Never paste real keys into git, chat, or cod
    - **Project URL** (used as `SUPABASE_URL` / `VITE_SUPABASE_URL`)
    - **publishable** key `sb_publishable_...` or the legacy **anon** key (used as `VITE_SUPABASE_ANON_KEY`, safe for the browser)
    - **secret** key `sb_secret_...` or the legacy **service_role** key (used as `SUPABASE_SERVICE_ROLE_KEY`, **secret**, Worker only). Supabase retires the legacy keys in early 2027, so prefer the new ones.
-3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql`, `0008_email_notifications.sql`, `0009_brand_product.sql`, `0010_staff_links.sql`, `0011_shop_insights.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules; `0006` creates the private `plan-payment-proofs` bucket for payment screenshots; `0007` adds the fixes from the security audit (`docs/SECURITY-AUDIT.md`); `0008` adds order emails and the UPI payment check; `0009` adds the shop profile, WhatsApp message templates and online payment through each shop's own Razorpay account; `0010` adds staff logins and the new rules for the shop's link; `0011` adds the shop page's profile, visit counts and reports.
+3. Run the migrations from **SQL Editor**, in order: `0001_init.sql`, `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql`, `0008_email_notifications.sql`, `0009_brand_product.sql`, `0010_staff_links.sql`, `0011_shop_insights.sql`, `0012_shop_domains.sql` (see `supabase/README.md`). `0004` also creates the `product-images` Storage bucket and its rules; `0006` creates the private `plan-payment-proofs` bucket for payment screenshots; `0007` adds the fixes from the security audit (`docs/SECURITY-AUDIT.md`); `0008` adds order emails and the UPI payment check; `0009` adds the shop profile, WhatsApp message templates and online payment through each shop's own Razorpay account; `0010` adds staff logins and the new rules for the shop's link; `0011` adds the shop page's profile, visit counts and reports; `0012` adds shops on their own domain.
 4. Auth settings:
    - [URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration): set **Site URL** to `http://localhost:5173` while developing (your Pages URL later). Add `http://localhost:5173/**` to **Redirect URLs**, and later `https://your-pages-domain/**`. Confirmation and password reset emails link back to these.
    - [Email provider](https://supabase.com/dashboard/project/_/auth/providers?provider=Email): set **Minimum password length** to 8, so the server enforces the same rule as the app, and **Password requirements** to **Letters and digits**. Keep **Confirm email** on for real users: it also stops signup from telling strangers which emails have an account. For quick local testing you can turn it off on a test project; signup then logs in straight away.
@@ -301,3 +301,37 @@ How it works:
 ### 4.13 Link previews and Google
 - Check a preview after a shop adds its photo: `curl -s -A "WhatsApp/2.24" https://linkifykart.com/s/<your-link> | grep og:`. WhatsApp and Facebook remember an old preview for some days; Facebook's [Sharing Debugger](https://developers.facebook.com/tools/debug/) fetches it again.
 - Add the site in [Google Search Console](https://search.google.com/search-console) and submit `https://linkifykart.com/sitemap.xml`. It lists the main pages and open-to-search shops. A shop can turn this off with "Google par dikhao" in its profile.
+
+### 4.14 Shops on their own domain (Pro)
+A Pro shop's page opens on its own address, such as `www.rameshkirana.com`, through [Cloudflare for SaaS](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/). Until all of this is done, **Settings > Apna domain** is not in the menu, and `/dashboard/settings/domain` says that it isn't available yet. The rest of the app doesn't need it.
+
+**Cost and limits**: the free plan includes 100 shop domains; each one more is $0.10 a month. The database stops at 95, so nothing is ever charged by surprise (`domain_may_start()` in `0012`). Every page view and file of a shop domain is a Worker request, and the free 100,000 a day are shared with the order API. Watch **Workers & Pages > your Worker > Metrics** when many shops use this.
+
+1. **Database**: run `supabase/migrations/0012_shop_domains.sql` in the SQL editor. From then on, pages of Pro shops don't show our name.
+2. **DNS** of `linkifykart.com`, two records, both **Proxied** (orange cloud):
+   - Type `AAAA`, name `shops-origin`, address `100::` (an address that leads nowhere: the Worker answers).
+   - Type `CNAME`, name `*.shops`, target `shops-origin.linkifykart.com`.
+3. **Workers Routes** of the zone `linkifykart.com`, in this order. The first two keep our own site away from the Worker:
+   - `linkifykart.com/*`, Worker **None**
+   - `*.linkifykart.com/*`, Worker **None**
+   - `*/*`, Worker `customer-reminder-api`
+
+   Open https://linkifykart.com and log in once: everything must work as before. If not, delete the `*/*` route.
+4. **SSL/TLS > Custom Hostnames**: enable Cloudflare for SaaS, and add the fallback origin `shops-origin.linkifykart.com`. Wait until it is **Active**.
+5. **API token**: **My Profile > API Tokens > Create Token > Custom token**. One permission: **Zone > SSL and Certificates > Edit**. Zone resources: **Include > Specific zone > linkifykart.com**. The **Zone ID** is on the zone's overview page. Store both as Worker secrets:
+   ```bash
+   cd apps/api
+   npx wrangler secret put CLOUDFLARE_DOMAINS_TOKEN
+   npx wrangler secret put CLOUDFLARE_ZONE_ID
+   ```
+6. **Try it** with a domain of your own on a Pro shop at `/dashboard/settings/domain`: connect it, open the page on a phone, place one order.
+7. Then set `OWN_DOMAINS_LIVE = true` in `apps/web/src/config.ts` and deploy. The menu and the Pro plan's card now show it.
+
+How it works:
+
+- Each shop gets a secret CNAME target, `<20 characters>.shops.linkifykart.com`. Only someone who controls the domain can point it there, so the one record both proves the domain and sends the visitors. The Worker checks it in DNS **before** it creates anything at Cloudflare. A domain that was only typed in blocks nobody else.
+- The Worker (`apps/api/src/shopDomains.ts`) answers a shop's domain with that shop's page, its files and the public order API under `/api/public/`. Login, dashboard and the owner's API don't exist there.
+- Turnstile knows only `linkifykart.com`, so on a shop's domain the check runs in a small frame from our site (`/security-check`). The browser shows that frame only inside that one domain. The server verifies every token as always.
+- When the Pro plan ends, the domain sends visitors to the shop's link with us, and our name is back. When it is renewed, the domain works again.
+- If a shop removes its DNS record, its links go back to `linkifykart.com/s/...` only once the owner presses "Domain check karo". Nothing checks domains at night.
+- The files of the app come from `PAGES_URL` in `apps/api/src/config.ts`. Change it if the Pages project gets another name.

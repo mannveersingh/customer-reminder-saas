@@ -1,4 +1,5 @@
 import { formatPaise } from "./money";
+import { OWN_SHOP } from "./ownDomain";
 import type { ThemeId } from "./themes";
 import { supabase } from "./supabase";
 import { must } from "./useLoad";
@@ -38,6 +39,9 @@ export type ShopBusiness = {
   pincode: string | null;
   lat: number | null;
   lng: number | null;
+  // From 0012_shop_domains.sql; missing before it has run.
+  white_label?: boolean; // a Pro shop: our name is not on its page
+  domain?: string | null; // its own domain, if it works
 };
 export type ShopProduct = {
   id: string;
@@ -152,7 +156,8 @@ export function forgetRequest(slug: string) {
 
 // ---- The order API (our Cloudflare Worker) ----
 
-export const API_URL = import.meta.env.VITE_API_URL ?? "";
+// On a shop's own domain the API is on the same address.
+export const API_URL = OWN_SHOP ? "/api" : (import.meta.env.VITE_API_URL ?? "");
 
 // `code` is the reason from the API, e.g. "shop_closed", "order_limit_reached" or
 // "turnstile_failed" (the security check), or "network" when no answer came back at all.

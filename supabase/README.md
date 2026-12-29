@@ -13,6 +13,7 @@
 | `migrations/0009_brand_product.sql` | Shop profile (photos, category, address, opening hours), WhatsApp message templates, dashboard numbers, online payment through each shop's own Razorpay account, shop links for the sitemap |
 | `migrations/0010_staff_links.sql` | Staff logins (manager, staff), invites, the shop's log, changing the public link once in 30 days with a redirect from old links |
 | `migrations/0011_shop_insights.sql` | The shop page as a small website (owner, theme, social links, map), product categories and offers, visit counts, "Aaj ka kaam" lists, monthly report |
+| `migrations/0012_shop_domains.sql` | A Pro shop on its own domain, and shop pages of Pro shops without our name |
 | `seed.sql` | Demo data for testing only |
 | `tests/` | Automated tests of these rules. `npm test -w supabase` runs every migration and the seed in an in-memory Postgres (PGlite), then tries them as anon, owners and the Worker. CI runs them on every push. |
 
@@ -20,7 +21,7 @@
 
 1. Open your project at https://supabase.com/dashboard, then **SQL Editor > New query**.
 2. Paste all of `migrations/0001_init.sql` and click **Run**. Expected: "Success. No rows returned". The file runs in one transaction, so an error leaves nothing half-created. Run it only once.
-3. Do the same with `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql`, `0008_email_notifications.sql`, `0009_brand_product.sql`, `0010_staff_links.sql` and `0011_shop_insights.sql`, in that order. The web app needs all of them: without them, pages show "Could not load" errors. If `0007` stops with a message (an account with two businesses, or a link that is now reserved), fix that row as the message says, then run the file again. It changes nothing until it succeeds.
+3. Do the same with `0002_slug_change_once.sql`, `0003_reminders.sql`, `0004_shop.sql`, `0005_service.sql`, `0006_plans_admin.sql`, `0007_security_fixes.sql`, `0008_email_notifications.sql`, `0009_brand_product.sql`, `0010_staff_links.sql`, `0011_shop_insights.sql` and `0012_shop_domains.sql`, in that order. The web app needs all of them: without them, pages show "Could not load" errors. If `0007` stops with a message (an account with two businesses, or a link that is now reserved), fix that row as the message says, then run the file again. It changes nothing until it succeeds.
 4. **On a test project only:** open another new query, paste all of `seed.sql` and click **Run**. It adds two demo businesses, `demo-kirana` (owner A, shop) and `demo-cooling` (owner B, service). The demo users have no password, so nobody can log in as them.
 
 ## 2. Make yourself admin

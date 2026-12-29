@@ -28,6 +28,8 @@ export type ShopForHead = {
   lat: number | null;
   lng: number | null;
   maps_url: string | null;
+  white_label?: boolean;
+  domain?: string | null;
 } & Record<SocialKey, string | null>;
 
 const clean = (text: string | null) => (text ? oneLine(text) : "");
@@ -46,7 +48,11 @@ export function shopDescription(s: Pick<ShopForHead, "type" | "category" | "prod
   return `${what ? `${what}: ` : ""}rate dekho aur ghar baithe order karo. WhatsApp par order karo!`;
 }
 
-const photo = (supabaseOrigin: string, path: string) => `${supabaseOrigin}/storage/v1/object/public/product-images/${path}`;
+// The page's one official address, also when it is opened on the other one.
+export const shopUrl = (s: Pick<ShopForHead, "slug" | "domain">) =>
+  s.domain && /^[a-z0-9.-]+$/.test(s.domain) ? `https://${s.domain}/` : `${SITE_URL}/s/${s.slug}`;
+
+export const photo = (supabaseOrigin: string, path: string) => `${supabaseOrigin}/storage/v1/object/public/product-images/${path}`;
 
 export function shopHead(s: ShopForHead, supabaseOrigin: string): Head {
   const picture = s.cover_path ?? s.logo_path;
@@ -64,6 +70,8 @@ export function shopHead(s: ShopForHead, supabaseOrigin: string): Head {
     title,
     description,
     path,
+    url: shopUrl(s),
+    brand: s.white_label ? clean(s.name) : undefined,
     image,
     imageAlt: image ? `${clean(s.name)} ki photo` : APP_NAME,
     noindex: !s.list_in_search,
@@ -73,7 +81,7 @@ export function shopHead(s: ShopForHead, supabaseOrigin: string): Head {
       "@type": s.type === "service" ? "LocalBusiness" : "Store",
       name: clean(s.name),
       description: about || description,
-      url: `${SITE_URL}${path}`,
+      url: shopUrl(s),
       ...(image && { image }),
       ...(s.logo_path && { logo: photo(supabaseOrigin, s.logo_path) }),
       ...(s.whatsapp_number && { telephone: `+91${s.whatsapp_number}` }),

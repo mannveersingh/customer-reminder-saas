@@ -5,6 +5,7 @@ import { CopyLink, PlanInfo, SLUG_TAKEN, SlugField, slugProblem, TypePicker, use
 import { useConfirm } from "../../components/Confirm";
 import { useToast } from "../../components/Toast";
 import { Alert, Button, Card, Heading, TextField } from "../../components/ui";
+import { OWN_DOMAINS_LIVE } from "../../config";
 import { hasShop, publicLink, updateBusiness, useBusiness, useCurrentBusiness, type Business } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
 import { addDays, dayOf, formatDay, todayIST } from "../../lib/dates";
@@ -16,6 +17,7 @@ type Props = { business: Business; onSaved: (business: Business) => void };
 const PAGES = [
   ["/dashboard/settings/profile", "Dukaan ka page sajao", "Photo, rang, timing, pata, social links. Saath mein preview."],
   ["/dashboard/settings/share", "Link aur QR poster", "WhatsApp par link bhejo, counter ke liye poster banao."],
+  ...(OWN_DOMAINS_LIVE ? [["/dashboard/settings/domain", "Apna domain", "www.aapkidukaan.com par aapka page. Pro plan mein."] as const] : []),
   ["/dashboard/settings/payment", "Payment connect karo", "Customer UPI ya card se turant pay kare."],
   ["/dashboard/settings/messages", "WhatsApp messages", "Reminder aur order ke message apne shabdon mein."],
   ["/dashboard/settings/staff", "Staff", "Kaam wale logon ko login do. Paisa aur plan aapke paas rahega."],

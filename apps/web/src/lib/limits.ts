@@ -1,3 +1,4 @@
+import { OWN_DOMAINS_LIVE } from "../config";
 import type { Plan } from "./business"; // type only: this file must not load Supabase
 
 // What each plan allows. null = no limit. Same numbers as enforce_plan_limit() in the
@@ -43,5 +44,7 @@ export const PLAN_FEATURES: Record<Plan, string[]> = {
     "CSV export",
     "Free plan ka sab kuch",
   ],
-  pro: ["Unlimited customers aur products", `${STAFF_LIMITS.pro} staff ke login`, "AMC tracking", "Priority support", "Lite plan ka sab kuch"],
+  pro: ["Unlimited customers aur products", `${STAFF_LIMITS.pro} staff ke login`, "AMC tracking",
+    ...(OWN_DOMAINS_LIVE ? ["Apna domain, page par sirf aapka naam"] : []),
+    "Priority support", "Lite plan ka sab kuch"],
 };

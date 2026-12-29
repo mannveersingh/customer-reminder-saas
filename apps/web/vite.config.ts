@@ -120,6 +120,7 @@ function securityHeaders(): Plugin {
         supabaseUrl: supabase ?? "",
         anonKey: env.VITE_SUPABASE_ANON_KEY ?? "",
         apiUrl: (env.VITE_API_URL ?? "").replace(/\/+$/, ""),
+        siteKey: env.VITE_TURNSTILE_SITE_KEY ?? "",
         headers: headersFor(headers, "/s/*"),
       };
       await build({
@@ -135,7 +136,7 @@ function securityHeaders(): Plugin {
         },
       });
       // Only these addresses use up the free daily worker requests.
-      writeFileSync(path.join(outDir, "_routes.json"), JSON.stringify({ version: 1, include: ["/s/*", "/sitemap.xml"], exclude: [] }));
+      writeFileSync(path.join(outDir, "_routes.json"), JSON.stringify({ version: 1, include: ["/s/*", "/sitemap.xml", "/security-check"], exclude: [] }));
     },
   };
 }

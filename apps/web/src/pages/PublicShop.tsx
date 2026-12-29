@@ -7,7 +7,7 @@ import { MAX_QTY, savedPhotos, ShopAbout, ShopHeader, ShopLogo, ShopProducts, St
 import { SiteFooter, SiteHeader } from "../components/Site";
 import { useCaptcha } from "../components/Turnstile";
 import { Alert, Button, buttonClass, Card, Loading, PageError, TextArea, TextField } from "../components/ui";
-import { APP_NAME, SUPPORT_EMAIL } from "../config";
+import { APP_NAME, SITE_URL, SUPPORT_EMAIL } from "../config";
 import { formatPaise } from "../lib/money";
 import { checkOnline, payOnline } from "../lib/payOnline";
 import {
@@ -34,24 +34,27 @@ import {
   type ShopBusiness,
   type ShopProduct,
 } from "../lib/shop";
+import { OWN_SHOP } from "../lib/ownDomain";
 import { startSecurityCheck } from "../lib/securityCheck";
-import { shopDescription, shopTitle } from "../lib/shopHead";
+import { shopDescription, shopTitle, shopUrl } from "../lib/shopHead";
 import { countVisit, visitorFor } from "../lib/visits";
 import { useLoad } from "../lib/useLoad";
 import { usePageHead } from "../lib/usePageTitle";
 import { fieldErrors, orderCustomerSchema, orderUtrSchema, type FieldErrors } from "../lib/validation";
 
-// /s/:slug, open to everyone. Customers browse, fill a cart and order.
+// /s/:slug, or "/" on the shop's own domain. Open to everyone. Customers browse, fill a cart and order.
 export default function PublicShop() {
-  const { slug = "" } = useParams();
+  const params = useParams();
+  const slug = OWN_SHOP ?? params.slug ?? "";
   const shop = useLoad(`shop:${slug}`, () => loadShop(slug));
   const found = shop.data;
   usePageHead(
-    found ? shopTitle(found.business) : shop.data === null ? `Dukaan nahi mili | ${APP_NAME}` : APP_NAME,
+    found ? shopTitle(found.business) : shop.data === null ? OWN_SHOP ? "Dukaan nahi mili" : `Dukaan nahi mili | ${APP_NAME}` : OWN_SHOP ? "Dukaan" : APP_NAME,
     found ? (found.business.list_in_search ? shopDescription({ ...found.business, products: found.products }) : undefined) : shop.data === null ? undefined : "Dukaan ka menu",
+    found ? shopUrl(found.business) : OWN_SHOP ? `${window.location.origin}/` : undefined,
   );
 
-  if (shop.loading && !shop.data) return <Frame><Loading /></Frame>;
+  if (shop.loading && !shop.data) return <Loading />;
   if (shop.error && !shop.data) {
     return (
       <Frame>
@@ -69,7 +72,7 @@ export default function PublicShop() {
   }
   // An older link of this shop (0010_staff_links.sql). Usually src/edge/worker.ts has already
   // sent the visitor on.
-  if (shop.data.business.slug !== slug) return <Moved from={slug} to={shop.data.business.slug} />;
+  if (!OWN_SHOP && shop.data.business.slug !== slug) return <Moved from={slug} to={shop.data.business.slug} />;
   return <Shop key={slug} business={shop.data.business} products={shop.data.products} reload={shop.reload} />;
 }
 
@@ -93,22 +96,26 @@ function Frame({ business, focus = false, children }: { business?: ShopBusiness;
         </header>
         <main className="mx-auto w-full max-w-2xl px-4 pt-5 pb-12">
           {children}
-          <p className="mt-10 text-center text-sm text-gray-600">
-            Powered by {APP_NAME} · {SUPPORT_EMAIL}
-          </p>
+          {business.white_label ? (
+            <PrivacyLink />
+          ) : (
+            <p className="mt-10 text-center text-sm text-gray-600">
+              Powered by {APP_NAME} · {SUPPORT_EMAIL}
+            </p>
+          )}
         </main>
       </div>
     );
   }
   return (
     <div data-theme={business?.theme} className="flex min-h-dvh flex-col">
-      {!business && <SiteHeader />}
+      {!business && !OWN_SHOP && <SiteHeader />}
       {business && <ShopHeader business={business} />}
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-5 pb-28">
         {children}
         {business && <ShopAbout business={business} />}
       </main>
-      {business && (
+      {business && !business.white_label && (
         <p className="border-t border-gray-200 bg-gray-50 px-4 pt-6 text-center text-base text-gray-700">
           Ye page {APP_NAME} par bana hai.{" "}
           <Link to="/" className="inline-block py-3 font-semibold text-accent underline">
@@ -116,10 +123,28 @@ function Frame({ business, focus = false, children }: { business?: ShopBusiness;
           </Link>
         </p>
       )}
-      <SiteFooter />
+      {business?.white_label ? (
+        <footer className="border-t border-gray-200 bg-gray-50 px-4 pb-24 text-center text-base text-gray-700">
+          <p className="pt-6 break-words">
+            © {new Date().getFullYear()} {business.name}
+          </p>
+          <PrivacyLink />
+        </footer>
+      ) : (
+        !OWN_SHOP && <SiteFooter />
+      )}
     </div>
   );
 }
+
+// A Pro shop's page doesn't show our name. Its customers can still read what happens to their data.
+const PrivacyLink = () => (
+  <p className="mt-2 text-center text-sm text-gray-600">
+    <a href={`${SITE_URL}/privacy`} target="_blank" rel="noopener noreferrer" className="inline-block py-3 underline">
+      Privacy
+    </a>
+  </p>
+);
 
 type ShopProps = { business: ShopBusiness; products: ShopProduct[]; reload: () => void };
 

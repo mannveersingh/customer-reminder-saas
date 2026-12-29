@@ -8,6 +8,10 @@ export const SUPPORT_EMAIL = "support@linkifykart.com";
 // when a page is opened on www or on the pages.dev address. No slash at the end.
 export const SITE_URL = "https://linkifykart.com";
 
+// Shops on their own domain. false until Cloudflare is set up (docs/SETUP.md 4.14) and one real
+// domain works: the page /dashboard/settings/domain opens, but no menu and no plan card mentions it.
+export const OWN_DOMAINS_LIVE = false;
+
 // Used with APP_NAME for the page title, the search result text and link previews.
 // No brand name in these: the build adds APP_NAME (see vite.config.ts).
 export const APP_TAGLINE = "Customer wapas, baar baar";

@@ -15,6 +15,7 @@ import Messages from "./pages/dashboard/Messages";
 import More from "./pages/dashboard/More";
 import OrderDetail from "./pages/dashboard/OrderDetail";
 import Orders from "./pages/dashboard/Orders";
+import OwnDomain from "./pages/dashboard/OwnDomain";
 import PaymentConnect from "./pages/dashboard/PaymentConnect";
 import PaymentFormPage from "./pages/dashboard/PaymentForm";
 import Payments from "./pages/dashboard/Payments";
@@ -59,6 +60,7 @@ export default function DashboardRoutes() {
         <Route path="settings" element={<Settings />} />
         <Route path="settings/profile" element={<ShopProfile />} />
         <Route path="settings/share" element={<ShareShop />} />
+        <Route path="settings/domain" element={<OwnDomain />} />
         <Route path="settings/payment" element={<PaymentConnect />} />
         <Route path="settings/messages" element={<Messages />} />
         <Route path="settings/staff" element={<Staff />} />

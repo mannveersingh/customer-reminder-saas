@@ -7,6 +7,8 @@ export type Head = {
   title: string;
   description: string;
   path: string; // "/pricing"
+  url?: string; // the full address, for a shop with its own domain
+  brand?: string; // the shop's name instead of ours, for a Pro shop
   image?: string; // full address; the brand picture when left out
   imageAlt?: string;
   jsonLd?: object;
@@ -21,25 +23,26 @@ export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.cha
 const safeJson = (value: object) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 export function headTags(h: Head): string {
-  const url = `${SITE_URL}${h.path}`;
+  const url = h.url ?? `${SITE_URL}${h.path}`;
+  const image = h.image ?? (h.brand ? undefined : DEFAULT_IMAGE);
   const meta = (kind: "name" | "property", key: string, value: string) => `<meta ${kind}="${key}" content="${escapeHtml(value)}" />`;
   return [
     `<title>${escapeHtml(h.title)}</title>`,
     meta("name", "description", h.description),
     ...(h.noindex ? [meta("name", "robots", "noindex")] : [`<link rel="canonical" href="${escapeHtml(url)}" />`]),
     meta("property", "og:type", "website"),
-    meta("property", "og:site_name", APP_NAME),
+    meta("property", "og:site_name", h.brand ?? APP_NAME),
     meta("property", "og:locale", "en_IN"),
     meta("property", "og:url", url),
     meta("property", "og:title", h.title),
     meta("property", "og:description", h.description),
-    meta("property", "og:image", h.image ?? DEFAULT_IMAGE),
-    ...(h.image ? [] : [meta("property", "og:image:width", "1200"), meta("property", "og:image:height", "630")]),
-    meta("property", "og:image:alt", h.imageAlt ?? APP_NAME),
-    meta("name", "twitter:card", "summary_large_image"),
+    ...(image ? [meta("property", "og:image", image)] : []),
+    ...(image === DEFAULT_IMAGE ? [meta("property", "og:image:width", "1200"), meta("property", "og:image:height", "630")] : []),
+    ...(image ? [meta("property", "og:image:alt", h.imageAlt ?? APP_NAME)] : []),
+    meta("name", "twitter:card", image ? "summary_large_image" : "summary"),
     meta("name", "twitter:title", h.title),
     meta("name", "twitter:description", h.description),
-    meta("name", "twitter:image", h.image ?? DEFAULT_IMAGE),
+    ...(image ? [meta("name", "twitter:image", image)] : []),
     ...(h.jsonLd ? [`<script type="application/ld+json">${safeJson(h.jsonLd)}</script>`] : []),
   ].join("\n    ");
 }

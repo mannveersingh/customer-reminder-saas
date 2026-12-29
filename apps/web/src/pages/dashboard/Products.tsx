@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Badge, Button, buttonClass, EmptyState, Heading, Loading, PageError } from "../../components/ui";
-import { effectivePlan, publicLink, useCurrentBusiness } from "../../lib/business";
+import { effectivePlan, shopLink, useCurrentBusiness } from "../../lib/business";
 import { dbErrorMessage } from "../../lib/errors";
 import { formatPaise, paiseToInput } from "../../lib/money";
 import { listProducts, photoUrl, PRODUCT_LIMITS, type Product } from "../../lib/products";
@@ -38,7 +38,7 @@ export default function Products() {
         </Link>
       )}
       <a
-        href={publicLink(business.slug)}
+        href={shopLink(business)}
         target="_blank"
         rel="noopener noreferrer"
         className="mt-2 mb-5 inline-block py-2 text-base font-medium text-accent underline"

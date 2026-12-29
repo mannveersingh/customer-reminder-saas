@@ -60,7 +60,7 @@ export async function notify(
       continue;
     }
 
-    const result = await sendEmail(env, { to, toName, ...orderEmail(kind, order, site) });
+    const result = await sendEmail(env, { to, toName, ...(!goesToOwner(kind) && order.white_label && { brand: order.business_name }), ...orderEmail(kind, order, site) });
     if (result.ok) log("email_sent", facts);
     else log("email_failed", { ...facts, reason: result.reason });
     await callFunction(env, "finish_notification", { p_id: slot.data.id, p_sent: result.ok });

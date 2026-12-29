@@ -1,6 +1,7 @@
 import type { Business, BusinessType } from "./business";
 import { daysBetween, formatDay } from "./dates";
 import { formatPaise } from "./money";
+import { shopLink } from "./shopLink";
 import { renderTemplate, templateText, type TemplateId, type Values } from "./templates";
 
 export type DueKind = "reorder" | "service" | "amc" | "payment" | "custom";
@@ -20,7 +21,7 @@ export const DUE_KINDS: Record<DueKind, { label: string; titleLabel: string; exa
 };
 
 // What a message needs to know about the shop.
-export type Sender = Pick<Business, "name" | "slug" | "upi_id" | "message_templates">;
+export type Sender = Pick<Business, "name" | "slug" | "upi_id" | "message_templates"> & Partial<Pick<Business, "own_domain" | "plan" | "plan_expires_at">>;
 
 export type ReminderInput = {
   kind: DueKind;
@@ -37,8 +38,6 @@ export type ReminderInput = {
 
 // Always there and not editable: customers must be able to say no.
 export const STOP = "(Reminder band karne ke liye STOP likhein)";
-
-const shopLink = (slug: string) => `${window.location.origin}/s/${slug}`;
 
 export function daysLeft(day: string, today: string): string {
   const days = daysBetween(today, day);
@@ -59,7 +58,7 @@ export function reminderMessage(r: ReminderInput): string {
     days_left: daysLeft(day, r.today),
     amount: r.amountPaise ? formatPaise(r.amountPaise) : null,
     upi: r.shop.upi_id,
-    link: shopLink(r.shop.slug),
+    link: shopLink(r.shop),
   };
   const text =
     r.kind === "custom"
@@ -74,7 +73,7 @@ export function comeBackMessage(customerName: string, lastOn: string, shop: Send
     customer: customerName,
     shop: shop.name,
     last_date: formatDay(lastOn, today),
-    link: shopLink(shop.slug),
+    link: shopLink(shop),
   });
   return `${text}\n\n${STOP}`;
 }
@@ -100,7 +99,7 @@ export function orderNote(id: Extract<TemplateId, "order" | "payment" | "paid">,
     amount: amountPaise > 0 ? formatPaise(amountPaise) : null,
     last_date: formatDay(new Date(new Date(o.created_at).getTime() + 330 * 60_000).toISOString().slice(0, 10), today),
     upi: shop.upi_id,
-    link: shopLink(shop.slug),
+    link: shopLink(shop),
   });
   return id === "payment" ? `${text}\n\n${STOP}` : text;
 }

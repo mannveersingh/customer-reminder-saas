@@ -6,16 +6,20 @@ import { securityHeaders } from "./middleware/securityHeaders";
 import { ownerOrders } from "./routes/ownerOrders";
 import { log } from "./lib/log";
 import { callFunction } from "./lib/supabase";
+import { ownerDomain } from "./routes/ownerDomain";
 import { ownerPayments } from "./routes/ownerPayments";
 import { ownerStaff } from "./routes/ownerStaff";
 import { publicOrders } from "./routes/publicOrders";
 import { publicShops } from "./routes/publicShops";
 import { publicVisits } from "./routes/publicVisits";
 import { webhooks } from "./routes/webhooks";
+import { shopDomains } from "./shopDomains";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>();
 
+// Before everything else: www.rameshkirana.com is a shop's page, not this API.
+app.use("*", shopDomains((request, env, ctx) => app.fetch(request, env, ctx)));
 app.use("*", securityHeaders);
 app.use("*", strictCors);
 // Razorpay sends the messages of all shops from a few addresses, so they have their own limit.
@@ -34,6 +38,7 @@ app.route("/public/shops", publicShops);
 app.route("/public/visits", publicVisits);
 app.route("/owner/orders", ownerOrders);
 app.route("/owner/payments", ownerPayments);
+app.route("/owner/domain", ownerDomain);
 app.route("/owner/staff", ownerStaff);
 app.route("/webhooks", webhooks);
 

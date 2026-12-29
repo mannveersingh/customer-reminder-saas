@@ -4,7 +4,7 @@ import { CopyLink } from "../../components/BusinessFields";
 import QrCode from "../../components/QrCode";
 import { Alert, Button, buttonClass, Card, Heading } from "../../components/ui";
 import { APP_NAME } from "../../config";
-import { hasShop, publicLink, useCurrentBusiness } from "../../lib/business";
+import { hasShop, shopLink, unbranded, useCurrentBusiness } from "../../lib/business";
 import { posterImage } from "../../lib/poster";
 import { whatsappShare } from "../../lib/reminders";
 import { BackToSettings } from "./Settings";
@@ -12,7 +12,7 @@ import { BackToSettings } from "./Settings";
 // Share the shop: WhatsApp, copy, and a poster for the counter.
 export default function ShareShop() {
   const { business } = useCurrentBusiness();
-  const link = publicLink(business.slug);
+  const link = shopLink(business);
   const shop = hasShop(business.type);
   const call = shop ? "Scan karke order karo" : "Scan karke baat karo";
   const [error, setError] = useState("");
@@ -23,7 +23,7 @@ export default function ShareShop() {
   async function download() {
     setError("");
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim() || "#15803d";
-    const blob = await posterImage(business.name, link, accent, call).catch(() => null);
+    const blob = await posterImage(business.name, link, accent, call, !unbranded(business)).catch(() => null);
     if (!blob) return setError("Poster nahi bana. Neeche Print dabao, ya screenshot le lo.");
     const url = URL.createObjectURL(blob);
     Object.assign(document.createElement("a"), { href: url, download: `${business.slug}-qr-poster.png` }).click();
@@ -69,7 +69,7 @@ export default function ShareShop() {
           <p className="mt-4 text-2xl font-extrabold print:text-5xl">{call}</p>
           <p className="mt-1 text-base break-all text-gray-700 print:mt-4 print:text-2xl">{link.replace(/^https?:\/\//, "")}</p>
         </div>
-        <p className="bg-accent px-4 py-3 text-base font-semibold text-white [print-color-adjust:exact] print:py-6 print:text-xl">Powered by {APP_NAME}</p>
+        <p className="bg-accent px-4 py-3 text-base font-semibold text-white [print-color-adjust:exact] print:py-6 print:text-xl">{unbranded(business) ? <>&nbsp;</> : `Powered by ${APP_NAME}`}</p>
       </section>
     </>
   );

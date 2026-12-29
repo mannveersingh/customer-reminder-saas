@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Loading } from "./components/ui";
+import { OWN_SHOP } from "./lib/ownDomain";
 import Landing from "./pages/Landing";
 import { FaqPage, PricingPage } from "./pages/InfoPages";
 import Privacy from "./pages/Privacy";
@@ -24,6 +25,16 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  // A shop's own domain has the shop's page and nothing else.
+  if (OWN_SHOP) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<Loading />}>
+          <AppRoutes />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
   return (
     <ErrorBoundary>
       <ScrollToTop />

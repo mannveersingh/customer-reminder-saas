@@ -11,7 +11,7 @@ const NEEDED = [
   "select balance_paise from customer_summary limit 1",
 ];
 
-it("owner's shop, orders and products can be read after 0008, and still after 0009, 0010 and 0011", async () => {
+it("owner's shop, orders and products can be read after 0008, and still after each newer file", async () => {
   const db = await startDatabase("0008");
   const asOwner = (sql: string) =>
     db.transaction(async (tx) => {
@@ -22,7 +22,7 @@ it("owner's shop, orders and products can be read after 0008, and still after 00
   for (const sql of NEEDED) await asOwner(sql);
   await expect(asOwner("select * from my_businesses()")).rejects.toThrow(/does not exist/);
 
-  for (const file of ["0009_brand_product", "0010_staff_links", "0011_shop_insights"]) {
+  for (const file of ["0009_brand_product", "0010_staff_links", "0011_shop_insights", "0012_shop_domains"]) {
     const sql = readFileSync(new URL(`../migrations/${file}.sql`, import.meta.url), "utf8");
     await db.exec(sql);
     await db.exec(sql); // running a file twice is safe

@@ -5,6 +5,7 @@ import { ToastProvider } from "./components/Toast";
 import { Loading, Screen } from "./components/ui";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { BusinessProvider } from "./lib/business";
+import { OWN_SHOP } from "./lib/ownDomain";
 import { supabaseConfigured } from "./lib/supabase";
 import { pendingInvite } from "./lib/staff";
 import Admin from "./pages/Admin";
@@ -69,6 +70,14 @@ export default function AppRoutes() {
 }
 
 function Pages() {
+  if (OWN_SHOP) {
+    return (
+      <Routes>
+        <Route path="/" element={<PublicShop />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
+  }
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

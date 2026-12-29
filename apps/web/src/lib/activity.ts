@@ -53,6 +53,8 @@ export function activityText({ action, details: d }: Pick<LogEntry, "action" | "
     case "payment_gateway_connected": return "Razorpay joda";
     case "payment_gateway_activated": return "Online payment chalu kiya";
     case "payment_gateway_disconnected": return "Razorpay hataya";
+    case "domain_live": return `Apna domain chalu hua: ${name}`;
+    case "domain_removed": return `Apna domain hataya: ${name}`;
     case "business_plan_changed": return `Plan: ${text(d.old)} se ${text(d.new)}`;
     default: return action.replaceAll("_", " ");
   }

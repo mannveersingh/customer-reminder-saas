@@ -9,8 +9,9 @@ function tag(selector: string, make: () => HTMLElement) {
 
 // Title, description and canonical link while a page is open inside the app. The first page
 // already comes with the right ones in its HTML (lib/head.ts); this follows every move after it.
+// `url`: the official address, if it isn't this path on our site.
 // Without `description` the page is private or not a page: search engines are told to skip it.
-export function usePageHead(title: string, description?: string) {
+export function usePageHead(title: string, description?: string, url?: string) {
   const { pathname } = useLocation();
   useEffect(() => {
     document.title = title;
@@ -23,8 +24,8 @@ export function usePageHead(title: string, description?: string) {
     }
     document.head.querySelector(robots)?.remove();
     tag('meta[name="description"]', () => Object.assign(document.createElement("meta"), { name: "description" })).setAttribute("content", description);
-    tag(canonical, () => Object.assign(document.createElement("link"), { rel: "canonical" })).setAttribute("href", SITE_URL + pathname);
-  }, [title, description, pathname]);
+    tag(canonical, () => Object.assign(document.createElement("link"), { rel: "canonical" })).setAttribute("href", url ?? SITE_URL + pathname);
+  }, [title, description, url, pathname]);
 }
 
 export const usePublicPage = (path: PublicPath) => usePageHead(pageTitle(PUBLIC_PAGES[path].title), PUBLIC_PAGES[path].description);

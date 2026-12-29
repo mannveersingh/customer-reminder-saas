@@ -26,6 +26,9 @@ export type EmailOrder = PlacedOrder & {
   slug: string;
   paid_online: boolean; // through the shop's Razorpay account
   online_payment: "live" | "test" | null;
+  // From 0012_shop_domains.sql; missing before it has run.
+  white_label?: boolean; // a Pro shop: its customers don't see our name
+  domain?: string | null; // the shop's own domain, if it works
 };
 
 export const goesToOwner = (kind: EmailKind) => kind === "order_placed_owner" || kind === "payment_claimed" || kind === "payment_received_owner";
@@ -58,6 +61,7 @@ type Content = {
   title: string;
   lines: string[]; // paragraphs under the title
   order: EmailOrder;
+  unbranded?: boolean; // only the shop's name
   facts?: [label: string, value: string][];
   after?: string[]; // paragraphs under the order
   buttons: (EmailButton | null)[];
@@ -92,10 +96,10 @@ function buttonHtml({ label, url, main }: EmailButton) {
   return `<a href="${escapeHtml(url)}" target="_blank" style="display:block;margin:0 0 12px;padding:13px 16px;border:2px solid ${GREEN};border-radius:10px;${look};font-size:17px;font-weight:bold;text-align:center;text-decoration:none">${escapeHtml(label)}</a>`;
 }
 
-function build({ subject, shop, title, lines, order, facts = [], after = [], buttons }: Content) {
+function build({ subject, shop, title, lines, order, facts = [], after = [], buttons, unbranded = false }: Content) {
   const pay = paymentState(order);
   const links = buttons.filter((b): b is EmailButton => b !== null);
-  const footer = `${APP_NAME} se bheja gaya`;
+  const footer = unbranded ? `Ye email ${shop} par aapke order ke baare mein hai.` : `${APP_NAME} se bheja gaya`;
 
   const text = [
     shop,
@@ -110,7 +114,7 @@ function build({ subject, shop, title, lines, order, facts = [], after = [], but
     ...(facts.length ? [facts.map(([label, value]) => `${label}: ${value}`).join("\n")] : []),
     ...after,
     ...links.map((b) => `${b.label}: ${b.url}`),
-    `${footer}\n${SUPPORT_EMAIL}`,
+    unbranded ? footer : `${footer}\n${SUPPORT_EMAIL}`,
   ].join("\n\n");
 
   const html =
@@ -120,9 +124,9 @@ function build({ subject, shop, title, lines, order, facts = [], after = [], but
     `<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(title)}</div>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#f3f4f6"><tr><td align="center" style="padding:16px 8px">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden">` +
-    `<tr><td style="padding:18px 20px;background:${GREEN}"><div style="font-size:22px;font-weight:bold;color:#ffffff">${APP_NAME}</div><div style="margin-top:2px;font-size:14px;color:#dcfce7">${APP_TAGLINE}</div></td></tr>` +
+    `<tr><td style="padding:18px 20px;background:${GREEN}"><div style="font-size:22px;font-weight:bold;color:#ffffff;word-break:break-word">${unbranded ? escapeHtml(shop) : APP_NAME}</div>${unbranded ? "" : `<div style="margin-top:2px;font-size:14px;color:#dcfce7">${APP_TAGLINE}</div>`}</td></tr>` +
     `<tr><td style="padding:22px 20px 10px">` +
-    `<div style="font-size:24px;line-height:1.3;font-weight:bold;color:#111827;word-break:break-word">${escapeHtml(shop)}</div>` +
+    (unbranded ? "" : `<div style="font-size:24px;line-height:1.3;font-weight:bold;color:#111827;word-break:break-word">${escapeHtml(shop)}</div>`) +
     `<div style="margin:4px 0 12px;font-size:18px;line-height:1.4;font-weight:bold;color:${GREEN}">${escapeHtml(title)}</div>` +
     lines.map(paragraph).join("") +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:4px 0 14px"><tr>` +
@@ -143,7 +147,7 @@ function build({ subject, shop, title, lines, order, facts = [], after = [], but
     after.map(paragraph).join("") +
     links.map(buttonHtml).join("") +
     `</td></tr>` +
-    `<tr><td align="center" style="padding:16px 20px;border-top:1px solid #e5e7eb;font-size:13px;line-height:1.6;color:#6b7280">${footer}<br><a href="mailto:${SUPPORT_EMAIL}" style="color:${GREEN}">${SUPPORT_EMAIL}</a></td></tr>` +
+    `<tr><td align="center" style="padding:16px 20px;border-top:1px solid #e5e7eb;font-size:13px;line-height:1.6;color:#6b7280">${escapeHtml(footer)}${unbranded ? "" : `<br><a href="mailto:${SUPPORT_EMAIL}" style="color:${GREEN}">${SUPPORT_EMAIL}</a>`}</td></tr>` +
     `</table></td></tr></table></body></html>`;
 
   return { subject, text, html };
@@ -159,7 +163,7 @@ export function orderEmail(kind: EmailKind, o: EmailOrder, site: string | null) 
   const canPay = (online || Boolean(upiLink(o))) && o.status !== "cancelled" && o.payment_status !== "paid" && o.payment_claim === "unpaid";
   const pay =
     canPay && site
-      ? { label: `${online ? "UPI / Card" : "UPI"} se pay karo (${total})`, url: `${site}/s/${encodeURIComponent(o.slug)}?order=${encodeURIComponent(o.order_id)}`, main: true }
+      ? { label: `${online ? "UPI / Card" : "UPI"} se pay karo (${total})`, url: `${o.domain ? `https://${o.domain}/` : `${site}/s/${encodeURIComponent(o.slug)}`}?order=${encodeURIComponent(o.order_id)}`, main: true }
       : null;
   const chat = o.business_whatsapp
     ? {
@@ -174,7 +178,7 @@ export function orderEmail(kind: EmailKind, o: EmailOrder, site: string | null) 
       ? ["Neeche button se UPI ya card se pay karo. Paisa seedha dukaan ko jaata hai, aur payment turant confirm ho jaata hai."]
       : [`UPI ID: ${o.business_upi}\nPaisa seedha dukaan ko jaata hai. Pay karne ke baad order wale page par UTR / transaction ID daalo. Dukaan check karke payment confirm karegi.`];
   const base = { shop, order: o };
-  const customer = { ...base, buttons: [pay, chat] };
+  const customer = { ...base, buttons: [pay, chat], unbranded: Boolean(o.white_label) };
 
   switch (kind) {
     case "order_placed_owner":

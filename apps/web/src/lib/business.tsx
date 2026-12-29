@@ -46,15 +46,16 @@ export type Business = {
   lat: number | null;
   lng: number | null;
   staff_can_edit_price: boolean; // 0010_staff_links.sql
+  own_domain: string | null; // 0012_shop_domains.sql: set only while it works
 };
 
-// What a shop has before migrations 0009 to 0011 have been run in Supabase, and for new shops.
+// What a shop has before migrations 0009 to 0012 have been run in Supabase, and for new shops.
 const DEFAULTS: Omit<Business, "id" | "name" | "slug" | "type" | "is_open" | "plan"> = {
   city: null, whatsapp_number: null, upi_id: null, plan_expires_at: null, slug_changed_at: null,
   logo_path: null, cover_path: null, category: null, address: null, opens_at: null, closes_at: null, weekly_off: null,
   list_in_search: true, message_templates: {},
   tagline: null, about: null, owner_name: null, owner_photo_path: null, theme: "green", instagram_url: null, facebook_url: null,
-  youtube_url: null, x_url: null, maps_url: null, pincode: null, lat: null, lng: null, staff_can_edit_price: false,
+  youtube_url: null, x_url: null, maps_url: null, pincode: null, lat: null, lng: null, staff_can_edit_price: false, own_domain: null,
 };
 
 // Rows are read with "*", never with a list of columns: one column that the database doesn't have
@@ -80,12 +81,10 @@ export function effectivePlan(b: Pick<Business, "plan" | "plan_expires_at">): Pl
   return b.plan_expires_at && new Date(b.plan_expires_at).getTime() < Date.now() ? "free" : b.plan;
 }
 
-export function publicLink(slug: string) {
-  return `${window.location.origin}/s/${slug}`;
-}
+export { publicLink, shopLink, unbranded } from "./shopLink";
 
 // Columns an owner may change. The database refuses any other column (see the grants in 0001, 0009, 0010 and 0011).
-type BusinessChanges = Partial<Omit<Business, "id" | "plan" | "plan_expires_at" | "slug_changed_at">>;
+type BusinessChanges = Partial<Omit<Business, "id" | "plan" | "plan_expires_at" | "slug_changed_at" | "own_domain">>;
 
 // What is still missing for a good shop page and link preview.
 export function profileGaps(b: Business): string[] {

@@ -15,7 +15,7 @@ export function wrapText(text: string, maxWidth: number, measure: (t: string) =>
   return lines;
 }
 
-export function posterImage(shop: string, link: string, accent: string, call: string): Promise<Blob | null> {
+export function posterImage(shop: string, link: string, accent: string, call: string, badge = true): Promise<Blob | null> {
   const W = 1240;
   const H = 1754;
   const canvas = document.createElement("canvas");
@@ -62,6 +62,6 @@ export function posterImage(shop: string, link: string, accent: string, call: st
   middle(link.replace(/^https?:\/\//, ""), 1490);
   ctx.fillStyle = "#ffffff";
   font(40);
-  middle(`Powered by ${APP_NAME}`, H - 65);
+  if (badge) middle(`Powered by ${APP_NAME}`, H - 65);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }

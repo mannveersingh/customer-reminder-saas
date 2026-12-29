@@ -5,7 +5,8 @@ import { oneLine } from "./text";
 // Sends one email through Zoho ZeptoMail (Zoho CPaaS, India). No SDK: it is one POST request.
 // https://www.zoho.com/cpaas/help/api/email-sending.html
 
-export type Email = { to: string; toName?: string; subject: string; text: string; html: string };
+// `brand`: the sender's name instead of ours, for a Pro shop's customers.
+export type Email = { to: string; toName?: string; brand?: string; subject: string; text: string; html: string };
 export type SendResult = { ok: true } | { ok: false; reason: string };
 
 export const emailConfigured = (env: Bindings) => Boolean(env.ZEPTOMAIL_API_KEY?.trim() && env.EMAIL_FROM?.trim());
@@ -17,7 +18,7 @@ export function maskEmail(email: string) {
 }
 
 // EMAIL_FROM is "orders@example.in". "Some Name <orders@example.in>" works too; the sender's
-// name is always the brand.
+// name is always the brand (or the Pro shop's name).
 export const senderAddress = (from: string) => /<([^<>\s]+)>\s*$/.exec(from)?.[1] ?? from.trim();
 
 // Zoho shows the key together with the header's first word, so a key pasted with it works too.
@@ -26,14 +27,15 @@ const authorization = (key: string) => `Zoho-enczapikey ${key.trim().replace(/^Z
 // Tries once more if ZeptoMail could not be reached, was busy or had a problem of its own. An
 // answer such as "bad key" or "sender not verified" would be the same again, so no retry.
 export async function sendEmail(env: Bindings, email: Email): Promise<SendResult> {
+  const name = oneLine(email.brand ?? "") || APP_NAME;
   const request = () =>
     fetch("https://cpaas.zoho.in/v1.1/email", {
       method: "POST",
       headers: { Authorization: authorization(env.ZEPTOMAIL_API_KEY!), "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        from: { address: senderAddress(env.EMAIL_FROM!), name: APP_NAME },
+        from: { address: senderAddress(env.EMAIL_FROM!), name },
         to: [{ email_address: { address: email.to, name: oneLine(email.toName ?? "") } }],
-        reply_to: [{ address: SUPPORT_EMAIL, name: APP_NAME }],
+        reply_to: [{ address: SUPPORT_EMAIL, name }],
         subject: oneLine(email.subject).slice(0, 200),
         htmlbody: email.html,
         textbody: email.text,

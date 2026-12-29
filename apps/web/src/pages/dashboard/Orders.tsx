@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { CopyLink } from "../../components/BusinessFields";
 import PaymentReview from "../../components/PaymentReview";
 import { Alert, Badge, Button, EmptyState, Heading, Loading, PageError } from "../../components/ui";
-import { effectivePlan, publicLink, useCurrentBusiness } from "../../lib/business";
+import { effectivePlan, shopLink, useCurrentBusiness } from "../../lib/business";
 import { formatTime, todayIST } from "../../lib/dates";
 import { formatPaise } from "../../lib/money";
 import {
@@ -126,7 +126,7 @@ export default function Orders() {
       {list.data?.rows.length === 0 &&
         (status === "all" ? (
           <EmptyState title="Abhi koi order nahi aaya." hint="Dukaan ka link customers ko bhejo:">
-            <CopyLink url={publicLink(business.slug)} />
+            <CopyLink url={shopLink(business)} />
           </EmptyState>
         ) : (
           <EmptyState title={`No ${FILTERS.find((f) => f.id === status)?.label.toLowerCase()} orders.`} />

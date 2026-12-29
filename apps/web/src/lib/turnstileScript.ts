@@ -1,3 +1,6 @@
+import { framedTurnstile } from "./framedCheck";
+import { OWN_SHOP } from "./ownDomain";
+
 // Cloudflare Turnstile's script. In its own small file so main.tsx can start loading it at once,
 // while the rest of the page is still on its way.
 export const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? "";
@@ -19,6 +22,7 @@ let scriptLoad: Promise<TurnstileApi> | undefined;
 // Loads the script once, only on pages that need it. `again`: the first download failed or hangs,
 // so ask for it once more; whichever arrives first is used.
 export function loadTurnstile(again = false): Promise<TurnstileApi> {
+  if (OWN_SHOP) return Promise.resolve(framedTurnstile(window.location.hostname));
   if (window.turnstile) return Promise.resolve(window.turnstile);
   if (again) scriptLoad = undefined;
   scriptLoad ??= new Promise((resolve, reject) => {

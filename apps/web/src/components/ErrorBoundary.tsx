@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { isLoadError, mayAutoReload, reloadPage } from "../lib/reload";
+import { OWN_SHOP } from "../lib/ownDomain";
 import { Button, buttonClass, Screen } from "./ui";
 
 // Without this, React takes the whole page away when any part of it fails: a blank screen.
@@ -25,7 +26,7 @@ export class ErrorBoundary extends Component<Props, { error: unknown; failed: bo
 }
 
 export function PageCrash({ error, path }: { error: unknown; path: string }) {
-  const shop = /^\/s\/[^/]+/.exec(path)?.[0];
+  const shop = OWN_SHOP ? "/" : /^\/s\/[^/]+/.exec(path)?.[0];
   return (
     <Screen>
       <div role="alert">

@@ -70,9 +70,9 @@ describe("anon (not logged in)", () => {
       expect((await sql(ANON, "select * from public.public_businesses")).error).toMatch(/does not exist/);
       const shop = (await sql(ANON, "select public.public_shop('demo-kirana') as s")).rows[0].s;
       expect(Object.keys(shop).sort()).toEqual([
-        "about", "address", "category", "city", "closes_at", "cover_path", "facebook_url", "id", "instagram_url", "is_open", "lat",
+        "about", "address", "category", "city", "closes_at", "cover_path", "domain", "facebook_url", "id", "instagram_url", "is_open", "lat",
         "list_in_search", "lng", "logo_path", "maps_url", "name", "online_payment", "opens_at", "owner_name", "owner_photo_path",
-        "pincode", "products", "slug", "tagline", "theme", "type", "upi_id", "weekly_off", "whatsapp_number", "x_url", "youtube_url",
+        "pincode", "products", "slug", "tagline", "theme", "type", "upi_id", "weekly_off", "whatsapp_number", "white_label", "x_url", "youtube_url",
       ]);
       expect(shop.products.map((p: { name: string }) => p.name)).toEqual(["Atta 5 kg", "Milk 1 litre", "Water jar 20 L"]);
       expect((await sql(ANON, "select public.public_shop('demo') as s")).rows[0].s).toBeNull();
